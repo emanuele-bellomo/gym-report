@@ -1,0 +1,448 @@
+\documentclass[12pt, a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[italian]{babel}
+\usepackage[a4paper, top=2cm, bottom=2.5cm, left=2.5cm, right=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage[numbers]{natbib}
+\usepackage{float}
+\usepackage{booktabs} % Migliora la grafica delle tabelle
+\usepackage{tabularx} % Permette di creare tabelle larghe
+\usepackage{eurosym}  % Fornisce il simbolo ufficiale dell'euro tramite il comando \euro
+\usepackage{comment}
+\usepackage{textcomp}
+\usepackage{graphicx}
+\usepackage{hyperref} % Best practice: hyperref va caricato per ultimo
+
+\title{Stato dell'arte, requisiti e schedulazione di "Gym Report"}
+\author{Francesco Belviso, Alice Abbattista, Emanuele Bellomo}
+\date{Novembre 2026}
+
+\begin{document}
+
+\maketitle
+
+\vspace{1cm}
+
+\begin{abstract}
+Questo progetto ha lo scopo di gestire e presentare dati in tempo reale sull'affollamento delle palestre, ricevuti direttamente dagli utenti stessi. Si propone dunque la progettazione e l'implementazione di una web app C2C (Consumer-to-Consumer) basata sul crowdsourcing geospaziale.
+
+La piattaforma permetterà agli iscritti di inviare segnalazioni in tempo reale relative all'affluenza e alle condizioni della struttura, e di consultare i report generati dalla community.
+
+Per garantire l'affidabilità dei dati, il sistema deve integrare un meccanismo di geofencing per la validazione spaziale delle segnalazioni, applica il decadimento esponenziale temporale per assicurarne la freschezza e sfrutta tecniche di gamification per mitigare il \textit{Cold Start Problem} (l'assenza iniziale di dati).
+
+Il documento include l'analisi dello stato dell'arte, l'analisi dei requisiti del progetto, l'analisi dei costi di sviluppo e il diagramma di Gantt per la pianificazione delle attività.
+\end{abstract}
+
+\vspace{1cm}
+
+\tableofcontents
+
+\vspace{1cm}
+
+\section{Analisi dello Stato dell'Arte}
+
+\subsection{Introduzione e Bisogni degli Utenti}
+
+Negli ultimi anni, il numero di iscritti alle palestre è aumentato a ritmo costante \citep{articolo_istat}, portando a una maggiore esigenza da parte degli utenti di ottimizzare la gestione del proprio tempo libero. L'affollamento delle strutture nelle fasce orarie di punta (tipicamente tra le 17:00 e le 21:00) rappresenta una delle principali cause di insoddisfazione tra gli iscritti.
+
+Una tale congestione causa prolungati tempi di attesa per l'utilizzo dei macchinari, sovraffollamento degli spazi comuni e, in generale, un netto peggioramento dell'esperienza di allenamento. Al momento di pianificare o iniziare la propria sessione, gli utenti necessitano di dati certi sull'effettivo stato operativo e sull'affluenza della palestra.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{pratica_sportiva.jpg} % 0.8 è solitamente più elegante di 1 per evitare che l'immagine sia incollata ai margini
+    \caption{Andamento pratica sportiva negli ultimi 30 anni in Italia}
+    \label{fig:pratica_sportiva}
+\end{figure}
+
+\subsection{Analisi dei Competitor e Limiti del Tracciamento Passivo}
+
+Tra i software orientati alla stima dell'affollamento degli spazi urbani o commerciali, le soluzioni esistenti si dividono principalmente in due modelli architetturali: le piattaforme di tracciamento passivo su larga scala e i software proprietari Business-to-Business (B2B).
+
+Il modello passivo, adottato da piattaforme globali come Google Maps (\textit{Orari popolari}), basa la propria stima sull'estrazione in background dei dati di posizionamento provenienti dai dispositivi mobili (tramite celle telefoniche, indirizzi MAC Wi-Fi e GPS). Come analizzato da \citet{ganti2011mobile}, il tracciamento opportunistico permette di raccogliere dati senza richiedere un intervento diretto dell'utente. Tuttavia, i dati grezzi necessitano di ulteriori elaborazioni per essere adeguatamente contestualizzati.
+
+Nel caso delle strutture sportive, questo approccio rende difficile distinguere le diverse attività svolte. La sola presenza di uno smartphone non fornisce dettagli specifici sull'effettiva affluenza della sala pesi rispetto alle sale corsi, sulla disponibilità di specifici attrezzi, sui tempi medi di attesa o sullo stato del microclima ambientale (es. aerazione, igiene, rumori).
+
+Al contrario, le soluzioni B2B integrate direttamente con le infrastrutture di controllo accessi (es. tornelli elettronici associati ad applicazioni come Technogym Mywellness) generano silos informativi chiusi. Questi sistemi raccolgono informazioni sugli accessi, ma i dati vengono gestiti attraverso piattaforme lato-gestore e non sono quasi mai disponibili in modo trasparente e diretto agli utenti finali. Inoltre, come per Google Maps, il semplice conteggio degli ingressi/uscite non permette di tracciare la distribuzione delle persone nelle diverse micro-aree dell'impianto.
+
+% Ho de-commentato la tabella perché è un ottimo valore aggiunto per uno Stato dell'Arte.
+\begin{table}[H]
+\centering
+\caption{Analisi comparativa delle architetture di monitoraggio presenze.}
+\label{tab:competitor_comparison}
+\begin{tabular}{|p{3.2cm}|p{3.8cm}|p{3.8cm}|p{4.2cm}|}
+\hline
+\textbf{Dimensione} & \textbf{Tracciamento Passivo (es. Google Maps)} & \textbf{Silos B2B (es. Technogym)} & \textbf{Gym Report (C2C Crowdsourcing)} \\ \hline
+\textbf{Paradigma Sensing} & Opportunistic Passive Sensing & Physical Access Control & Active Participatory Sensing \\ \hline
+\textbf{Granularità Dati} & Macro-area (edificio generico) & Conteggio accessi totali & Micro-area (attrezzi, microclima) \\ \hline
+\textbf{Modello di Accesso} & Terze parti (aggregato) & Proprietario/Chiuso (B2B) & Open C2C basato su Community \\ \hline
+\textbf{Verifica Presenza} & Triangolazione celle/Wi-Fi & Badge/RFID al tornello & Geofencing ($\le 100\text{ m}$) \\ \hline
+\textbf{Freschezza Dati} & Ritardo stimato (ore) & I/O istantaneo tornello & Decadimento Esponenziale ($T_{1/2}$) \\ \hline
+\end{tabular}
+\end{table}
+
+\textit{Gym Report} cerca di superare questi limiti attraverso un modello di \textit{Active Participatory Sensing} C2C \citep{ganti2011mobile}. Gli utenti partecipano attivamente alla raccolta delle informazioni, descrivendo la situazione di specifiche aree della palestra. Per garantire l'affidabilità di tali dati, la piattaforma adotta rigorosi controlli geografici e temporali.
+
+\subsection{Validazione Geospaziale e Accuratezza del Geofencing}
+
+L'affidabilità del sistema richiede l'implementazione di un recinto virtuale (\textit{Geofence}) in grado di accertare che l'utente si trovi effettivamente presso la struttura prima di inviare una segnalazione. \textit{Gym Report} utilizza un raggio di tolleranza massimo di $r \le 100\text{ metri}$ rispetto alle coordinate della palestra.
+
+Il calcolo della distanza ortodromica lungo la superficie terrestre (approssimata a una sfera di raggio medio $R = 6.371\times 10^6\text{ metri}$) è affidato alla Formula di Haversine. Come dimostrato da \citet{peterson2021haversine}, questa trattazione risulta numericamente più stabile rispetto alla legge sferica dei coseni per brevi distanze, evitando instabilità di arrotondamento floating-point per valori angolari prossimi a zero.
+
+Date le due coordinate geografiche espresse in radianti, $P_1 = (\phi_1, \lambda_1)$ dello smartphone dell'utente e $P_2 = (\phi_2, \lambda_2)$ della palestra, la distanza $d$ è così ricavata:
+
+\begin{equation}
+a = \sin^2\left(\frac{\Delta \phi}{2}\right) + \cos(\phi_1) \cdot \cos(\phi_2) \cdot \sin^2\left(\frac{\Delta \lambda}{2}\right)
+\end{equation}
+
+\begin{equation}
+c = 2 \cdot \operatorname{atan2}\left(\sqrt{a}, \sqrt{1-a}\right)
+\end{equation}
+
+\begin{equation}
+d = R \cdot c
+\end{equation}
+
+dove $\Delta \phi = \phi_2 - \phi_1$ e $\Delta \lambda = \lambda_2 - \lambda_1$. Il predicato booleano di ammissibilità della segnalazione $V_{\text{geo}}$ è dunque:
+
+\begin{equation}
+V_{\text{geo}}(P_1, P_2) =
+\begin{cases}
+1 & \text{se } d \le 100\text{ m} \\
+0 & \text{se } d > 100\text{ m}
+\end{cases}
+\end{equation}
+
+La scelta di un raggio di tolleranza di $100\text{ metri}$ serve a compensare le fisiologiche imprecisioni dei ricevitori GNSS (\textit{Global Navigation Satellite System}) presenti negli smartphone. Nelle aree densamente edificate, il segnale satellitare può subire interferenze o riflessioni (fenomeno noto come \textit{urban canyoning}), degradando l'accuratezza del posizionamento nell'ordine di decine di metri. La soglia dei $100\text{m}$ previene i falsi negativi, riducendo il rischio di respingere utenti legittimamente presenti all'interno dell'edificio.
+
+\subsection{Modelli Temporali per l'Affidabilità dei Dati}
+
+Il rapido mutamento dell'affollamento nelle palestre fa sì che i dati raccolti diventino rapidamente obsoleti. Per garantire la freschezza dell'informazione, la piattaforma adotta i principi dell'\textit{Age of Information} (AoI) analizzati da \citet{kaul2012real}.
+
+Al fine di calcolare una media ponderata dell'affluenza—priva di rumore statistico e non inquinata da dati vecchi—viene applicata una funzione di decadimento temporale esponenziale. Il peso temporale $w(t)$ di una segnalazione sottomessa all'istante $t_0$, valutata all'istante di calcolo corrente $t$, è formalizzato come:
+
+\begin{equation}
+w(t) = e^{-\lambda (t - t_0)}
+\end{equation}
+
+La costante di decadimento $\lambda$ è legata all'emivita (o tempo di dimezzamento) del dato $T_{1/2}$, ovvero il tempo necessario affinché l'importanza del contributo si riduca del $50\%$:
+
+\begin{equation}
+\lambda = \frac{\ln(2)}{T_{1/2}}
+\end{equation}
+
+Nel backend di \textit{Gym Report}, il parametro di emivita è impostato a $T_{1/2} = 30\text{ minuti}$. Tale configurazione assicura che un report inviato due ore prima ($t - t_0 = 120\text{ min}$) riceva un peso statistico trascurabile pari a $w(t) = e^{-4\ln(2)} = 0.0625$, azzerando il suo impatto.
+
+Dato un insieme di $k$ segnalazioni validate, dove ciascuna esprime un livello di affluenza $c_i \in [0, 100]$ e proviene da un utente con indice di reputazione $S_i \in [0, 1]$, la stima aggregata $C_{\text{agg}}(t)$ è determinata da:
+
+\begin{equation}
+C_{\text{agg}}(t) = \frac{\sum_{i=1}^{k} \left( w_i(t) \cdot S_i \cdot c_i \right)}{\sum_{i=1}^{k} \left( w_i(t) \cdot S_i \right)}
+\end{equation}
+
+Questo approccio previene la formazione di picchi non rappresentativi ed elimina la necessità di operazioni di pulizia manuale del database, garantendo che il valore mostrato converga dinamicamente verso lo stato reale della palestra.
+
+\subsection{Mitigazione del Cold Start Problem e Gamification}
+
+Il successo delle piattaforme di \textit{participatory sensing} dipende crucialmente dalla risoluzione del \textit{Cold Start Problem} \citep{tong2020spatial}. Nelle fasi di lancio, una base utenti ridotta genera lunghi intervalli di assenza di dati; questa carenza disincentiva l'uso dell'app da parte dei pochi iscritti, innescando un circolo vizioso fatale per la community.
+
+Per spezzare questo ciclo, l'architettura integra un motore di \textit{Gamification} accoppiato a un algoritmo di reputazione utente (\textit{Trust Score}). Questo approccio è supportato dalle evidenze empiriche di \citet{bellavista2015scalable}, il cui studio su un campione studentesco in ambiente Smart City ha dimostrato come le dinamiche di gioco siano determinanti per generare un volume iniziale di dati storici significativo.
+
+La Gamification fornisce un incentivo estrinseco: compilare segnalazioni geolocalizzate premia l'utente con Punti Esperienza (XP), avanzamenti di livello e badge visibili. Questa utilità "giocosa" compensa la temporanea mancanza di utilità informativa nelle palestre non ancora a regime.
+
+Parallelamente, per proteggere il sistema da report fraudolenti volti al solo accumulo di XP (es. dati inseriti a caso), il sistema assegna dinamicamente un \textit{Trust Score} $S_i$ all'utente $u_i$. La validazione avviene tramite un meccanismo di \textit{peer cross-validation} (convalida incrociata tra pari): la segnalazione dell'utente $c_i$, una volta superati i controlli di geofencing descritti nella Sezione 3, viene confrontata con la media pesata $C_{\text{agg}}$ prodotta dalla community in quella fascia oraria.
+
+Il \textit{Trust Score} dell'utente per l'iterazione $(t+1)$ viene aggiornato in modo ricorsivo:
+
+\begin{equation}
+S_i^{(t+1)} = \alpha S_i^{(t)} + (1 - \alpha) \cdot \left( 1 - \frac{|c_i - C_{\text{agg}}|}{100} \right)
+\end{equation}
+
+dove $\alpha \in (0, 1)$ rappresenta il fattore di inerzia della memoria storica dell'utente, impostato di default a $\alpha = 0.85$. L'accrescimento del Trust Score, oltre all'accuratezza, si basa su tre pilastri fondamentali:
+
+\begin{enumerate}
+    \item \textbf{Accuratezza e completezza (Quality Data)}: un report dettagliato (es. compilazione di tutte le sezioni, aggiunta di foto) frutta moltiplicatori di XP e reputazione nettamente superiori rispetto a recensioni superficiali.
+    \item \textbf{Tasso di completamento (Weekly Goals)}: non potendo esigere routine di allenamento fisse, il sistema premia obiettivi su base settimanale (es. 3 recensioni in 7 giorni), sbloccando elementi cosmetici collezionabili.
+    \item \textbf{Continuità di partecipazione (Streak)}: fornire dati in modo continuativo, settimana dopo settimana, genera una "serie positiva" ininterrotta che conferisce bonus passivi cumulativi.
+\end{enumerate}
+
+L'equilibrio tra spinta motivazionale e rigore algoritmico assicura che il dataset superi la fase di Cold Start crescendo non solo in volume, ma mantenendo un'altissima affidabilità formale.
+
+\section{Analisi dei Requisiti}
+
+In questa sezione vengono formalizzati i requisiti della web app, seguendo le linee guida dello standard internazionale \textbf{ISO/IEC/IEEE 29148:2018}. Il processo parte dall'individuazione degli stakeholder e dalla definizione delle \textit{User Story}, per poi derivare i \textbf{Requisiti Utente} e i \textbf{Requisiti di Sistema}, suddivisi in funzionali e non funzionali.
+
+\subsection{Identificazione degli Stakeholder}
+
+\begin{itemize}
+    \item \textbf{Utenti iscritti in palestra (Atleti/Frequentatori)}
+    \item \textbf{Team di sviluppo e amministrazione}
+    \item \textbf{Gestori delle strutture sportive:} titolari delle palestre presenti nel database
+    \item \textbf{Garante per la protezione dei dati personali (Normativa GDPR)}
+\end{itemize}
+
+\subsection{User Story}
+
+\begin{itemize}
+    \item \textbf{US-01 (Consultazione stato attuale):} Come cliente della palestra, voglio vedere l'affollamento della palestra in tempo reale adesso, così da non perdere tempo ad aspettare che i macchinari si liberino.
+    \item \textbf{US-02 (Pianificazione oraria):} Come cliente della palestra, voglio poter vedere l'andamento dell'affollamento nelle diverse fasce orarie, così da decidere a che ora andare ad allenarmi.
+    \item \textbf{US-03 (Dettaglio micro-aree):} Come cliente della palestra, voglio visualizzare la disponibilità specifica delle singole aree (es. sala pesi, area cardio, sale corsi) e le condizioni ambientali, così da sapere se potrò svolgere la mia scheda di allenamento.
+    \item \textbf{US-04 (Invio segnalazione):} Come utente presente in palestra, voglio poter inviare rapidamente un report sull'affluenza attuale e sullo stato dei macchinari, così da contribuire alla community.
+    \item \textbf{US-05 (Gamification e ricompense):} Come utente attivo della piattaforma, voglio accumulare Punti Esperienza (XP), sbloccare badge e mantenere \textit{streak} settimanali quando invio report accurati, così da essere motivato a partecipare con costanza.
+    \item \textbf{US-06 (Gestione account):} Come nuovo utente, voglio potermi registrare e autenticare sulla piattaforma, così da associare al mio profilo i progressi, i badge e il mio livello di affidabilità.
+    \item \textbf{US-07 (Eliminazione account):} Come utente già registrato, voglio poter eliminare il mio account e i dati ad esso legati.
+    \end{itemize}
+\subsection{Requisiti Utente}
+
+\begin{itemize}
+    \item \textbf{RU-01:} L'utente deve poter creare un account personale ed effettuare l'accesso alla web app.
+    \item \textbf{RU-02:} L'utente deve poter ricercare una palestra e visualizzare la stima aggiornata del suo livello di affollamento attuale.
+    \item \textbf{RU-03:} L'utente deve poter visualizzare uno storico o una stima dell'affluenza media nelle varie fasce orarie della giornata.
+    \item \textbf{RU-04:} L'utente autenticato deve poter inviare una segnalazione sull'affollamento della palestra solo se si trova fisicamente nelle sue immediate vicinanze.
+    \item \textbf{RU-05:} L'utente autenticato deve poter accumulare punti esperienza (XP), visualizzare il proprio livello, i badge ottenuti e l'andamento dei propri obiettivi settimanali.
+\end{itemize}
+
+\subsection{Requisiti di Sistema Funzionali}
+
+\begin{itemize}
+    \item \textbf{RF-01:} Il sistema deve consentire a un utente non registrato di creare un account fornendo un indirizzo e-mail valido, uno username univoco e una password.
+    \item \textbf{RF-02:} Il sistema deve consentire agli utenti registrati di autenticarsi tramite le proprie credenziali per accedere alle funzionalità di invio report e gamification.
+    \item \textbf{RF-03:} Il sistema deve inizializzare per ogni nuovo utente registrato un indice di reputazione (\textit{Trust Score} $S_i$) pari a un valore predefinito di partenza e un saldo punti esperienza pari a $0\text{ XP}$.
+    \item \textbf{RF-04:} Il sistema deve consentire anche agli utenti non autenticati di consultare in sola lettura le pagine delle palestre e i relativi indici di affollamento.
+    \item \textbf{RF-05:} Il sistema deve consentire agli utenti registrati di eliminare il proprio account.
+\end{itemize}
+
+\begin{itemize}
+    \item \textbf{RF-06:} Il sistema deve consentire all'utente di ricercare una palestra tramite nome, indirizzo o geolocalizzazione corrente.
+    \item \textbf{RF-07:} Il sistema deve calcolare e mostrare per ciascuna palestra un indice di affollamento aggregato $C_{\text{agg}}(t) \in [0, 100]$, espresso in percentuale o su scala qualitativa (es. Libera, Poco affollata, Affollata, Piena).
+    \item \textbf{RF-08:} Il sistema deve calcolare l'indice $C_{\text{agg}}(t)$ ponderando ciascuna segnalazione valida tramite una funzione di decadimento esponenziale temporale con emivita (o tempo di dimezzamento) impostata a $T_{1/2} = 30\text{ minuti}$ e tramite il \textit{Trust Score} dell'autore.
+    \item \textbf{RF-09:} Il sistema deve mostrare, qualora disponibili nei report recenti, lo stato specifico delle micro-aree (es. sala pesi, area cardio, spogliatoi) e i parametri ambientali segnalati (aerazione, igiene, rumore).
+    \item \textbf{RF-10:} Il sistema deve mostrare un grafico dell'affluenza media storica suddiviso per giorno della settimana e fasce orarie di $1\text{ ora}$.
+    \item \textbf{RF-11:} Il sistema deve cancellare automaticamente tutte le segnalazioni dopo 120 minuti dalla loro creazione.
+    \item \textbf{RF-12:} Il sistema deve notificare esplicitamente all'utente se per una palestra non sono presenti segnalazioni valide negli ultimi $120\text{ minuti}$ (stato di assenza dati recenti).
+\end{itemize}
+
+\begin{itemize}
+    \item \textbf{RF-13:} Il sistema deve richiedere l'autorizzazione all'accesso al GPS del dispositivo dell'utente prima di abilitare il modulo di invio segnalazione.
+    \item \textbf{RF-14:} Il sistema deve calcolare la distanza ortodromica $d$ tra la posizione attuale dell'utente e le coordinate della palestra selezionata utilizzando la formula di Haversine.
+    \item \textbf{RF-15:} Il sistema deve accettare l'invio di una segnalazione esclusivamente se la distanza calcolata soddisfa il vincolo di geofencing $d \le 100\text{ metri}$; in caso contrario, il sistema deve bloccare l'invio e mostrare un messaggio di errore esplicativo.
+    \item \textbf{RF-16:} Il sistema deve consentire all'utente autenticato di compilare un report selezionando obbligatoriamente il livello di affollamento complessivo e facoltativamente lo stato delle micro-aree, le condizioni del microclima e una foto dell'ambiente.
+    \item \textbf{RF-17:} Il sistema deve impedire a un medesimo utente di inviare più di una segnalazione per la stessa palestra in un intervallo inferiore a $30\text{ minuti}$ (rate-limiting anti-spam).
+\end{itemize}
+
+\begin{itemize}
+    \item \textbf{RF-18:} Il sistema deve assegnare un ammontare base di Punti Esperienza (XP) all'utente per ogni segnalazione validata dal geofencing.
+    \item \textbf{RF-19:} Il sistema deve applicare un moltiplicatore bonus di XP qualora l'utente compili anche i campi facoltativi relativi alle micro-aree, al microclima o alleghi documentazione fotografica.
+    \item \textbf{RF-20:} Il sistema deve aggiornare dinamicamente il \textit{Trust Score} $S_i^{(t+1)}$ dell'utente dopo ogni invio tramite convalida incrociata (\textit{peer cross-validation}), confrontando il valore segnalato $c_i$ con la media ponderata $C_{\text{agg}}$ della community (con fattore di inerzia $\alpha = 0.85$).
+    \item \textbf{RF-21:} Il sistema deve tracciare il completamento di almeno una segnalazione a settimana e aggiornare il contatore della streak.
+    \item \textbf{RF-22:} Il sistema deve sbloccare e mostrare nel profilo utente i badge, il trust score e gli avanzamenti di livello al raggiungimento delle rispettive soglie di XP o di \textit{streak}.
+\end{itemize}
+
+\subsection{Requisiti di Sistema Non Funzionali}
+
+I Requisiti Non Funzionali (RNF) definiscono i vincoli e le qualità del sistema, resi oggettivi e misurabili in accordo con il modello di qualità \textbf{ISO/IEC 25010:2023}. Essi sono classificati nelle tre famiglie previste dalla letteratura.
+
+\begin{itemize}
+    \item \textbf{RNF-01 (Efficienza prestazionale -- Tempi di risposta):} Il sistema deve restituire i risultati di ricerca e mostrare l'indice di affollamento aggiornato di una palestra entro $2\text{ secondi}$ nel $95\%$ delle richieste, in condizioni di carico fino a $100$ utenti concorrenti.
+    \item \textbf{RNF-02 (Efficienza prestazionale -- Invio report):} Il sistema deve completare la verifica di geofencing, il salvataggio della segnalazione e il ricalcolo dell'indice $C_{\text{agg}}(t)$ entro $3\text{ secondi}$ dalla conferma dell'utente.
+    \item \textbf{RNF-03 (Capacità di interazione / Usabilità):} Un utente al primo utilizzo deve essere in grado di consultare l'affollamento di una palestra e inviare la propria prima segnalazione in meno di 2 minuti senza necessità di manuali o istruzioni esterne.
+    \item \textbf{RNF-04 (Affidabilità -- Disponibilità):} Il servizio web deve garantire una disponibilità (\textit{uptime}) almeno pari al $99,5\%$ nella fascia oraria di apertura delle strutture sportive (dalle 06:00 alle 23:00).
+    \item \textbf{RNF-05 (Affidabilità -- Tolleranza ai guasti GPS):} In caso di temporanea indisponibilità del segnale GPS del dispositivo, il sistema deve mostrare un avviso chiaro all'utente e mantere attive le funzioni di sola consultazione.
+    \item \textbf{RNF-06 (Sicurezza -- Protezione credenziali):} Il sistema deve memorizzare le password degli utenti esclusivamente in formato cifrato mediante algoritmi di hashing crittografico e comunicare esclusivamente tramite protocollo HTTPS TLS 1.3.
+    \item \textbf{RNF-07 (Flessibilità / Compatibilità):} L'interfaccia utente della web app deve essere \textit{responsive} e garantire la piena fruibilità su browser desktop, browser mobile e come PWA (Progressive Web-App).
+\end{itemize}
+
+\begin{itemize}
+    \item \textbf{RNF-08 (Processo di sviluppo):} Il team di sviluppo deve adottare una metodologia agile iterativa e incrementale, utilizzando Git per il tracciamento del codice sorgente e della documentazione.
+    \item \textbf{RNF-09 (Manutenibilità e Standard di codifica):} Il codice sorgente deve essere strutturato in moduli disaccoppiati (separazione tra logica di presentazione, logica di business e accesso ai dati) e corredato da test automatici sulle funzioni critiche di calcolo (formula di Haversine, decadimento esponenziale e aggiornamento del \textit{Trust Score}).
+\end{itemize}
+
+\begin{itemize}
+    \item \textbf{RNF-10 (Privacy e GDPR):} In conformità al Regolamento (UE) 2016/679 (GDPR), il sistema non deve memorizzare in modo persistente le coordinate geografiche esatte del singolo utente dopo l'esecuzione del controllo booleano di geofencing $V_{\text{geo}}(P_1, P_2)$, salvando esclusivamente l'identificativo della palestra e il timestamp della segnalazione.
+    \item \textbf{RNF-11 (Vincoli etici e moderazione):} Il sistema deve prevedere un meccanismo per impedire la pubblicazione di immagini o contenuti testuali offensivi o lesivi della privacy di altri frequentatori della palestra.
+\end{itemize}
+
+
+\section{Introduzione Analisi dei Costi e Contesto di Progetto}
+
+I vincoli operativi entro cui si colloca la pianificazione sono i seguenti:
+\begin{itemize}
+    \item \textbf{Dimensione del team:} 3 sviluppatori (studenti universitari).
+    \item \textbf{Finestra temporale:} dal 30 Novembre 2026 al 30 Dicembre 2026 (circa 4 settimane solari).
+    \item \textbf{Giorni non lavorativi:} 24, 25 e 26 Dicembre 2026 (festività natalizie).
+    \item \textbf{Metodologia di sviluppo:} approccio agile iterativo e incrementale con tracciamento tramite Git (requisito RNF-08).
+    \item \textbf{Deliverable attesi:} repository della web app funzionante (MVP), diagrammi UML di progettazione, documentazione tecnica e presentazione finale.
+\end{itemize}
+
+In accordo con il \textit{Cono dell'Incertezza}, trovandoci nella fase immediatamente successiva alla definizione dei requisiti e precedente alla codifica, le stime prodotte rappresentano intervalli di riferimento soggetti a revisione ad ogni milestone. Come raccomandato dalla letteratura di riferimento (Sommerville, cap. 23), si adottano due tecniche di stima indipendenti (una \textit{top-down} e una \textit{bottom-up}) al fine di controllarne la coerenza e indagare eventuali scostamenti.
+
+\subsection{Stima Top-Down: Function Points e COCOMO II}
+
+Poiché il codice sorgente non è ancora stato prodotto, la stima della dimensione funzionale del sistema viene effettuata tramite i \textbf{Function Points (FP)} secondo lo standard IFPUG, a partire dai 22 Requisiti Funzionali definiti nella relazione precedente.
+
+\subsubsection{Conteggio degli Unadjusted Function Points (UFP)}
+
+Le funzionalità al confine del sistema sono classificate nelle cinque categorie IFPUG: Input Esterni (EI), Output Esterni (EO), Interrogazioni Esterne (EQ), File Logici Interni (ILF) e File di Interfaccia Esterni (EIF). La Tabella~\ref{tab:ufp} riporta il dettaglio del conteggio.
+
+\begin{table}[H]
+\centering
+\caption{Conteggio degli Unadjusted Function Points (UFP) per \textit{Gym Report}.}
+\label{tab:ufp}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X c c}
+\toprule
+\textbf{Tipo} & \textbf{Funzioni individuate (complessità)} & \textbf{Calcolo} & \textbf{FP} \\
+\midrule
+EI & Registrazione utente, login, eliminazione account [3 semplici]; invio segnalazione con geofencing, rate-limiting e foto [1 complessa] & $3\times 3 + 1\times 6$ & 15 \\
+\addlinespace
+EO & Calcolo indice aggregato $C_{\text{agg}}(t)$ con decadimento [1 complessa]; grafico storico affluenza oraria e dashboard gamification/Trust Score [2 medie] & $1\times 7 + 2\times 5$ & 17 \\
+\addlinespace
+EQ & Ricerca palestra per nome/indirizzo/GPS [1 media]; consultazione micro-aree e microclima, consultazione in sola lettura [2 semplici] & $1\times 4 + 2\times 3$ & 10 \\
+\addlinespace
+ILF & Archivi Utenti (profilo, XP, Trust Score, badge) e Segnalazioni (TTL 120 min) [2 medi]; Archivi Palestre e Storico aggregato orario [2 semplici] & $2\times 10 + 2\times 7$ & 34 \\
+\addlinespace
+EIF & Interfaccia servizi di geolocalizzazione / mappe del dispositivo [1 semplice] & $1\times 5$ & 5 \\
+\midrule
+\textbf{UFP} & \textbf{Totale Unadjusted Function Points} & & \textbf{81} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Fattore di Aggiustamento (VAF) e Conversione in KSLOC}
+
+Per ottenere gli \textit{Adjusted Function Points} (AFP), si valuta il \textit{Total Degree of Influence} (TDI) sommando i gradi di influenza (da 0 a 5) delle 14 caratteristiche generali del sistema: comunicazione dati (4), elaborazione distribuita (2), prestazioni (3), configurazione usata (2), frequenza transazioni (3), inserimento dati online (4), efficienza utente (4), aggiornamento online (4), elaborazione complessa (3), riusabilità (2), facilità di installazione (2), facilità operativa (3), installazioni multiple (1), facilità di modifica (3).
+
+Il punteggio complessivo risulta $\text{TDI} = 40$, da cui si ricava:
+\begin{equation}
+\text{VAF} = 0{,}65 + 0{,}01 \times \text{TDI} = 0{,}65 + 0{,}40 = 1{,}05
+\end{equation}
+\begin{equation}
+\text{AFP} = \text{UFP} \times \text{VAF} = 81 \times 1{,}05 = 85{,}05 \approx 85\text{ FP}
+\end{equation}
+
+Applicando la tecnica di \textit{backfiring} per uno stack web moderno ad alto livello (es. TypeScript/Node.js, assumendo un fattore indicativo medio pari a $50\text{ SLOC/FP}$):
+\begin{equation}
+\text{Size} = 85 \times 50 = 4.250\text{ SLOC} = 4{,}25\text{ KSLOC}
+\end{equation}
+
+\subsubsection{Applicazione del Modello COCOMO II Early Design}
+
+Il modello COCOMO II Early Design calcola l'effort in mesi-persona ($\text{PM}$, dove $1\text{ PM} = 152\text{ ore}$) mediante la formula:
+\begin{equation}
+\text{PM} = 2{,}94 \times \text{Size}^{E} \times M
+\end{equation}
+dove l'esponente $E = 0{,}91 + 0{,}01 \times \sum \text{SF}_j$ dipende dai cinque fattori di scala (Tabella~\ref{tab:sf}).
+
+\begin{table}[H]
+\centering
+\caption{Valutazione dei Fattori di Scala (COCOMO II.2000) per il team di \textit{Gym Report}.}
+\label{tab:sf}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{l c X r}
+\toprule
+\textbf{Fattore} & \textbf{Livello} & \textbf{Motivazione} & \textbf{Valore} \\
+\midrule
+PREC & Basso & Primo progetto completo del team nel dominio crowdsourcing & 4,96 \\
+FLEX & Alto & Requisiti accademici flessibili e processo agile & 2,03 \\
+RESL & Nominale & Algoritmi critici già definiti, architettura da finalizzare & 4,24 \\
+TEAM & Molto Alto & Team ristretto (3 membri) con elevata coesione & 1,10 \\
+PMAT & Basso & Processo leggero in contesto universitario (livello CMM 1--2) & 6,24 \\
+\midrule
+\multicolumn{3}{r}{\textbf{Somma dei fattori di scala} ($\sum \text{SF}_j$)} & \textbf{18,57} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+L'esponente di scala risulta pertanto:
+\begin{equation}
+E = 0{,}91 + 0{,}01 \times 18{,}57 = 1{,}0957 \approx 1{,}10
+\end{equation}
+
+Assumendo in prima istanza i sette moltiplicatori aggregati di Early Design al valore nominale ($M = 1{,}00$), si ottiene l'effort nominale:
+\begin{equation}
+\text{PM}_{\text{nom}} = 2{,}94 \times 4{,}25^{1{,}0957} \approx 2{,}94 \times 4{,}881 \approx 14{,}35\text{ PM}
+\end{equation}
+
+Calcolando la durata nominale $\text{TDEV}$ tramite la formula COCOMO II:
+\begin{equation}
+F = 0{,}28 + 0{,}2 \times (E - 0{,}91) = 0{,}28 + 0{,}2 \times 0{,}1857 = 0{,}3171
+\end{equation}
+\begin{equation}
+\text{TDEV} = 3{,}67 \times 14{,}35^{0{,}3171} \approx 3{,}67 \times 2{,}327 \approx 8{,}54\text{ mesi}
+\end{equation}
+con un organico medio consigliato di $N = \text{PM}/\text{TDEV} \approx 1{,}68 \approx 2$ persone a tempo pieno. Ipotizzando un costo pieno aziendale figurativo di 5000\,\euro/PM, il costo industriale stimato del software completo ammonterebbe a circa 71750\,\euro.
+
+\subsection{Stima Bottom-Up: Work Breakdown Structure (WBS)}
+
+Parallelamente alla stima algoritmica, il progetto è stato scomposto in pacchetti di lavoro concreti (\textit{Work Breakdown Structure}) tarati sullo sviluppo di un \textit{Minimum Viable Product} (MVP) funzionante entro le 4 settimane disponibili.
+
+Considerando 3 sviluppatori operativi dal 30 Novembre al 30 Dicembre 2026 (escludendo i giorni festivi 24--26 Dicembre), si stima una disponibilità accademica complessiva di circa 22 giorni lavorativi effettivi con un impegno medio di $4$--$4{,}5\text{ ore/giorno}$ per membro, pari a un budget di circa $280$--$300\text{ ore}$ totali. La Tabella~\ref{tab:wbs} riassume la stima bottom-up per ciascuna attività.
+
+\begin{table}[H]
+\centering
+\caption{Work Breakdown Structure (WBS) e stima Bottom-Up dell'effort in ore-persona.}
+\label{tab:wbs}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{l X c c}
+\toprule
+\textbf{ID} & \textbf{Fase / Attività} & \textbf{Effort (ore)} & \textbf{Risorse} \\
+\midrule
+\textbf{F1} & \textbf{Progettazione e Setup} & \textbf{32} & \\
+T1.1 & Architettura software, schema database e diagrammi UML & 20 & Tutti \\
+T1.2 & Setup repository Git, ambiente di sviluppo e configurazione base & 12 & 1 dev \\
+\addlinespace
+\textbf{F2} & \textbf{Sviluppo Backend e Algoritmi Core} & \textbf{96} & \\
+T2.1 & Autenticazione, gestione account e conformità GDPR & 24 & Dev A \\
+T2.2 & API Palestre, ricerca e storico affluenza oraria & 24 & Dev A \\
+T2.3 & Geofencing Haversine, decadimento $T_{1/2}$ e Trust Score & 32 & Dev B \\
+T2.4 & Motore Gamification: XP, badge, streak & 16 & Dev B \\
+\addlinespace
+\textbf{F3} & \textbf{Sviluppo Frontend e PWA} & \textbf{84} & \\
+T3.1 & Layout responsive e configurazione PWA & 24 & Dev C \\
+T3.2 & Interfacce di ricerca, dettaglio palestra e grafici storici & 30 & Dev C \\
+T3.3 & Modulo invio report con GPS e profilo Gamification & 30 & Dev B, C \\
+\addlinespace
+\textbf{F4} & \textbf{Testing, Bugfix e Validazione} & \textbf{44} & \\
+T4.1 & Test unitari su Haversine, decadimento e Trust Score & 18 & Dev B \\
+T4.2 & Test di integrazione, usabilità, sicurezza HTTPS e bugfixing & 26 & Tutti \\
+\addlinespace
+\textbf{F5} & \textbf{Documentazione Finale e Consegna} & \textbf{32} & \\
+T5.1 & Aggiornamento schemi UML e relazione tecnica finale & 18 & Tutti \\
+T5.2 & Preparazione presentazione finale (PowerPoint) e demo & 14 & Tutti \\
+\midrule
+\multicolumn{2}{r}{\textbf{Effort Totale Stimato (Bottom-Up)}} & \textbf{288 ore} & \textbf{($\approx 1{,}89\text{ PM}$)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Confronto tra Approccio Top-Down e Bottom-Up}
+
+Il confronto tra i due approcci evidenzia una differenza significativa: \textbf{14,35 PM} (Top-Down) contro \textbf{1,89 PM} (Bottom-Up). Questa divergenza non indica un'incongruenza di calcolo, ma riflette differenze strutturali tra i due metodi:
+
+\begin{enumerate}
+    \item \textbf{Calibrazione industriale vs. prototipo accademico:} COCOMO II è calibrato su 161 progetti industriali destinati alla produzione commerciale, che includono pesanti costi di organizzazione, certificazione, sicurezza enterprise, scalabilità e documentazione formale.
+    \item \textbf{Riuso di framework moderni (\textit{black-box}):} il backfiring standard da FP a KSLOC non cattura pienamente la produttività dei framework web moderni (librerie pronte per autenticazione, ORM, grafici e PWA), che riducono drasticamente il codice da scrivere ex novo.
+\end{enumerate}
+
+In termini economici (ipotizzando 5000\,\euro/PM), l'effort del MVP universitario ($1{,}89\text{ PM}$) corrisponde a un valore indicativo di circa \textbf{9450\,\euro}, a cui non si aggiungono costi infrastrutturali grazie all'utilizzo di strumenti open source e piani gratuiti per l'hosting accademico.
+
+\section{Pianificazione Temporale e Diagramma di Gantt}
+
+La pianificazione operativa copre il periodo dal \textbf{30 Novembre 2026 al 30 Dicembre 2026}, strutturato in cinque macro-fasi con tre milestone di controllo intermedio. Le giornate del \textbf{24, 25 e 26 Dicembre 2026} sono escluse dal calendario lavorativo per la pausa natalizia.
+
+\vspace{0.5cm}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{Gantt.png}
+    \caption{Diagramma di Gantt}
+\end{figure}
+
+\vspace{1.5cm}
+
+\hrulefill
+
+\bibliographystyle{unsrtnat}
+\bibliography{library}
+
+\end{document}
