@@ -10,16 +10,19 @@
 	let { livello, indice = null }: Props = $props();
 
 	let meta = $derived(livello ? LIVELLO_META_MAP[livello] : null);
-	let color = $derived(meta?.colore ?? '#a8bccb');
+	let dotColor = $derived(meta?.colore ?? 'var(--crowd-none)');
+	let bgColor = $derived(meta?.bg ?? 'var(--crowd-none-bg)');
+	let textColor = $derived(meta?.testo ?? 'var(--crowd-none-text)');
+	let borderColor = $derived(meta?.bordo ?? 'var(--crowd-none-border)');
 	let label = $derived(
 		meta ? (indice !== null ? `${indice}% · ${meta.label}` : meta.label) : 'Nessun dato'
 	);
 </script>
 
 <span
-	style={`color: ${color}`}
-	class="inline-flex items-center gap-2 rounded-full border border-current/35 bg-[#09131d]/95 px-2.5 py-1.5 text-xs font-bold whitespace-nowrap"
+	style={`background-color: ${bgColor}; color: ${textColor}; border-color: ${borderColor}`}
+	class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold whitespace-nowrap tabular-nums"
 >
-	<span class="size-1.5 shrink-0 rounded-full bg-current"></span>
+	<span class="size-2 shrink-0 rounded-full" style={`background-color: ${dotColor}`}></span>
 	{label}
 </span>

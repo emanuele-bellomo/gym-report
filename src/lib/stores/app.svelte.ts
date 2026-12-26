@@ -34,6 +34,7 @@ import type {
 	RisultatoRicercaPalestra,
 	Segnalazione,
 	StatoPalestraLive,
+	TipoMicroArea,
 	UtenteRegistrato
 } from '#lib/types/domain.ts';
 
@@ -41,6 +42,36 @@ interface AccountInterno extends UtenteRegistrato {
 	passwordVerifier?: string;
 	salt?: string;
 }
+
+export type OrdinamentoPalestre = 'consigliate' | 'piu-vicine' | 'meno-affollate' | 'piu-recenti';
+
+export interface RiepilogoRicompensa {
+	palestraId: string;
+	palestraNome: string;
+	xpOttenuti: number;
+	nuovoTrustScore: number;
+	nuovoLivello: number;
+	nuoviBadge: string[];
+}
+
+export interface BozzaSegnalazione {
+	affollamento: number | null;
+	microAreaStati: Record<TipoMicroArea, LivelloAffollamento | ''>;
+	clima: { aerazione: 0 | 1 | 2 | 3; igiene: 0 | 1 | 2 | 3; rumore: 0 | 1 | 2 | 3 };
+	note: string;
+}
+
+interface PersistedStateV1 {
+	version: 1;
+	accounts: AccountInterno[];
+	utenteCorrenteId: string | null;
+	segnalazioniUtente: Segnalazione[];
+	preferitiIds: string[];
+	ultimaSegnalazioneId: string | null;
+}
+
+const STORAGE_KEY = 'gym-report-state-v1';
+const DRAFT_PREFIX = 'gym-report-draft-v1:';
 
 const DEMO_ACCOUNT: AccountInterno = {
 	id: 'demo-user-1',
@@ -68,6 +99,10 @@ async function hashDemoPassword(password: string, salt: string): Promise<string>
 	return Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+function cloneDemoAccount(): AccountInterno {
+	return { ...DEMO_ACCOUNT, badgeIds: [...DEMO_ACCOUNT.badgeIds] };
+}
+
 /**
  * Store reattivo client-side che incapsula i flussi di ControllerPalestre,
  * ControllerSegnalazioni e ControllerAuth fino al collegamento con Drizzle e Better Auth.
@@ -75,14 +110,24 @@ async function hashDemoPassword(password: string, salt: string): Promise<string>
 class GymReportStore {
 	palestre = $state<Palestra[]>([...DEMO_PALESTRE]);
 	segnalazioni = $state<Segnalazione[]>(creaSegnalazioniDemo(Date.now()));
-	accounts = $state<AccountInterno[]>([{ ...DEMO_ACCOUNT }]);
+	accounts = $state<AccountInterno[]>([cloneDemoAccount()]);
 	utenteCorrenteId = $state<string | null>(null);
+	preferitiIds = $state<string[]>([]);
 	oraMs = $state<number>(Date.now());
 	toast = $state<string>('');
 	ultimaSegnalazioneId = $state<string | null>(null);
+	ultimaRicompensa = $state<RiepilogoRicompensa | null>(null);
+	hydrated = $state<boolean>(false);
 
 	private toastTimer: ReturnType<typeof setTimeout> | null = null;
 	private clockTimer: ReturnType<typeof setInterval> | null = null;
+	private storageLoaded = false;
+
+	constructor() {
+		if (typeof window !== 'undefined') {
+			this.ripristinaDaStorage();
+		}
+	}
 
 	get utente(): UtenteRegistrato | null {
 		if (!this.utenteCorrenteId) return null;
@@ -98,7 +143,67 @@ class GymReportStore {
 			.sort((a, b) => b.timestamp - a.timestamp);
 	}
 
+	get palestrePreferite(): Palestra[] {
+		return this.preferitiIds
+			.map((id) => this.ottieniPalestra(id))
+			.filter((p): p is Palestra => Boolean(p));
+	}
+
+	private salvaStato(): void {
+		if (typeof window === 'undefined') return;
+		const payload: PersistedStateV1 = {
+			version: 1,
+			accounts: this.accounts,
+			utenteCorrenteId: this.utenteCorrenteId,
+			segnalazioniUtente: this.segnalazioni.filter((s) => s.sorgente !== 'demo'),
+			preferitiIds: this.preferitiIds,
+			ultimaSegnalazioneId: this.ultimaSegnalazioneId
+		};
+		try {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+		} catch {
+			// Ignore quota/private-mode storage errors
+		}
+	}
+
+	private ripristinaDaStorage(): void {
+		if (this.storageLoaded || typeof window === 'undefined') return;
+		this.storageLoaded = true;
+		this.hydrated = true;
+		try {
+			const raw = localStorage.getItem(STORAGE_KEY);
+			if (!raw) return;
+			const parsed = JSON.parse(raw) as Partial<PersistedStateV1>;
+			if (parsed.version !== 1) return;
+
+			if (Array.isArray(parsed.accounts) && parsed.accounts.length > 0) {
+				this.accounts = parsed.accounts;
+			}
+			if (typeof parsed.utenteCorrenteId === 'string' || parsed.utenteCorrenteId === null) {
+				const exists = parsed.utenteCorrenteId
+					? this.accounts.some((a) => a.id === parsed.utenteCorrenteId)
+					: false;
+				this.utenteCorrenteId = exists ? parsed.utenteCorrenteId : null;
+			}
+			if (Array.isArray(parsed.preferitiIds)) {
+				this.preferitiIds = parsed.preferitiIds.filter((id) =>
+					this.palestre.some((p) => p.id === id)
+				);
+			}
+			if (Array.isArray(parsed.segnalazioniUtente) && parsed.segnalazioniUtente.length > 0) {
+				const demoSeed = creaSegnalazioniDemo(Date.now());
+				this.segnalazioni = [...parsed.segnalazioniUtente, ...demoSeed];
+			}
+			if (typeof parsed.ultimaSegnalazioneId === 'string' || parsed.ultimaSegnalazioneId === null) {
+				this.ultimaSegnalazioneId = parsed.ultimaSegnalazioneId;
+			}
+		} catch {
+			// Ignore malformed storage payload
+		}
+	}
+
 	avviaOrologio(): () => void {
+		this.ripristinaDaStorage();
 		if (this.clockTimer) clearInterval(this.clockTimer);
 		this.oraMs = Date.now();
 		this.clockTimer = setInterval(() => {
@@ -120,6 +225,78 @@ class GymReportStore {
 		}, 4500);
 	}
 
+	chiudiToast(): void {
+		if (this.toastTimer) {
+			clearTimeout(this.toastTimer);
+			this.toastTimer = null;
+		}
+		this.toast = '';
+	}
+
+	isPreferita(palestraId: string): boolean {
+		return this.preferitiIds.includes(palestraId);
+	}
+
+	togglePreferita(palestraId: string): boolean {
+		if (this.preferitiIds.includes(palestraId)) {
+			this.preferitiIds = this.preferitiIds.filter((id) => id !== palestraId);
+			this.salvaStato();
+			this.mostraToast('Palestra rimossa dai preferiti.');
+			return false;
+		}
+		this.preferitiIds = [palestraId, ...this.preferitiIds];
+		this.salvaStato();
+		this.mostraToast('Palestra salvata nei preferiti.');
+		return true;
+	}
+
+	leggiBozzaSegnalazione(palestraId: string): BozzaSegnalazione | null {
+		if (typeof window === 'undefined') return null;
+		try {
+			const raw = sessionStorage.getItem(`${DRAFT_PREFIX}${palestraId}`);
+			return raw ? (JSON.parse(raw) as BozzaSegnalazione) : null;
+		} catch {
+			return null;
+		}
+	}
+
+	salvaBozzaSegnalazione(palestraId: string, bozza: BozzaSegnalazione): void {
+		if (typeof window === 'undefined') return;
+		try {
+			sessionStorage.setItem(`${DRAFT_PREFIX}${palestraId}`, JSON.stringify(bozza));
+		} catch {
+			// Ignore sessionStorage errors
+		}
+	}
+
+	cancellaBozzaSegnalazione(palestraId: string): void {
+		if (typeof window === 'undefined') return;
+		try {
+			sessionStorage.removeItem(`${DRAFT_PREFIX}${palestraId}`);
+		} catch {
+			// Ignore sessionStorage errors
+		}
+	}
+
+	ripristinaDemo(): void {
+		const eraDemo = this.utenteCorrenteId === DEMO_ACCOUNT.id;
+		this.accounts = [cloneDemoAccount()];
+		this.utenteCorrenteId = eraDemo ? DEMO_ACCOUNT.id : null;
+		this.segnalazioni = creaSegnalazioniDemo(Date.now());
+		this.preferitiIds = [];
+		this.ultimaSegnalazioneId = null;
+		this.ultimaRicompensa = null;
+		if (typeof window !== 'undefined') {
+			try {
+				localStorage.removeItem(STORAGE_KEY);
+			} catch {
+				// Ignore storage errors
+			}
+		}
+		this.salvaStato();
+		this.mostraToast('Dati dimostrativi ripristinati.');
+	}
+
 	ottieniPalestra(id: string): Palestra | undefined {
 		return this.palestre.find((p) => p.id === id);
 	}
@@ -138,12 +315,24 @@ class GymReportStore {
 		return calcolaStoricoOrario(palestraId, giornoSettimana, this.segnalazioni);
 	}
 
+	suggerisciPalestre(query: string, limit = 3): Palestra[] {
+		const tokens = normalizeSearch(query).split(' ').filter(Boolean);
+		if (tokens.length === 0) return [];
+		return this.palestre
+			.filter((p) => {
+				const testo = normalizeSearch(`${p.nome} ${p.comune} ${p.indirizzo} ${p.regione}`);
+				return tokens.every((t) => testo.includes(t));
+			})
+			.slice(0, limit);
+	}
+
 	cercaPalestre(opzioni: {
 		query?: string;
 		localita?: LocalitaRicerca | null;
 		posizione?: CoordinateGPS | null;
 		raggioKm?: number;
 		filtroLivello?: LivelloAffollamento | 'TUTTE';
+		ordinamento?: OrdinamentoPalestre;
 	}): RisultatoRicercaPalestra[] {
 		const tokens = normalizeSearch(opzioni.query ?? '')
 			.split(' ')
@@ -167,9 +356,8 @@ class GymReportStore {
 			const testoGeo = normalizeSearch(
 				`${palestra.comune} ${palestra.indirizzo} ${palestra.regione}`
 			);
-			if (!localityTokens.every((t) => testoGeo.includes(t))) continue;
-
 			const testoCompleto = `${normalizeSearch(palestra.nome)} ${testoGeo}`;
+			if (!localityTokens.every((t) => testoCompleto.includes(t))) continue;
 			if (!tokens.every((t) => testoCompleto.includes(t))) continue;
 
 			const distanzaKm = opzioni.posizione
@@ -193,9 +381,42 @@ class GymReportStore {
 			risultati.push({ palestra, stato, distanzaKm });
 		}
 
-		if (opzioni.posizione) {
-			risultati.sort((a, b) => (a.distanzaKm ?? Infinity) - (b.distanzaKm ?? Infinity));
-		}
+		const ordinamento = opzioni.ordinamento ?? 'consigliate';
+		const preferitiSet = new Set(this.preferitiIds);
+
+		risultati.sort((a, b) => {
+			const aFav = preferitiSet.has(a.palestra.id) ? 0 : 1;
+			const bFav = preferitiSet.has(b.palestra.id) ? 0 : 1;
+
+			if (ordinamento === 'meno-affollate') {
+				const aVal = a.stato.indiceAggregato ?? 999;
+				const bVal = b.stato.indiceAggregato ?? 999;
+				if (aVal !== bVal) return aVal - bVal;
+				return aFav - bFav;
+			}
+
+			if (ordinamento === 'piu-recenti') {
+				const aTime = a.stato.ultimoAggiornamento ?? -1;
+				const bTime = b.stato.ultimoAggiornamento ?? -1;
+				if (aTime !== bTime) return bTime - aTime;
+				return aFav - bFav;
+			}
+
+			if (ordinamento === 'piu-vicine' && opzioni.posizione) {
+				const distDiff = (a.distanzaKm ?? Infinity) - (b.distanzaKm ?? Infinity);
+				if (distDiff !== 0) return distDiff;
+				return aFav - bFav;
+			}
+
+			if (aFav !== bFav) return aFav - bFav;
+
+			if (opzioni.posizione) {
+				const distDiff = (a.distanzaKm ?? Infinity) - (b.distanzaKm ?? Infinity);
+				if (distDiff !== 0) return distDiff;
+			}
+
+			return 0;
+		});
 
 		return risultati;
 	}
@@ -311,6 +532,16 @@ class GymReportStore {
 		}
 
 		this.ultimaSegnalazioneId = nuovaSegnalazione.id;
+		this.ultimaRicompensa = {
+			palestraId: palestra.id,
+			palestraNome: palestra.nome,
+			xpOttenuti: dettaglioXP.xpTotali,
+			nuovoTrustScore: utente.trustScore,
+			nuovoLivello: utente.livello,
+			nuoviBadge: nuoviBadge.map((b) => b.nome)
+		};
+		this.cancellaBozzaSegnalazione(palestra.id);
+		this.salvaStato();
 
 		if (utente.notificheAttive) {
 			const badgeSuffix = nuoviBadge.length > 0 ? ` · Nuovo badge: ${nuoviBadge[0].nome}` : '';
@@ -334,9 +565,10 @@ class GymReportStore {
 
 	accediDemo(): void {
 		if (!this.accounts.some((a) => a.id === DEMO_ACCOUNT.id)) {
-			this.accounts = [...this.accounts, { ...DEMO_ACCOUNT }];
+			this.accounts = [...this.accounts, cloneDemoAccount()];
 		}
 		this.utenteCorrenteId = DEMO_ACCOUNT.id;
+		this.salvaStato();
 		this.mostraToast('Accesso effettuato con il profilo demo.');
 	}
 
@@ -384,7 +616,8 @@ class GymReportStore {
 
 		this.accounts = [...this.accounts, nuovoUtente];
 		this.utenteCorrenteId = nuovoUtente.id;
-		this.mostraToast('Account creato · 0 XP · Trust Score 0,5');
+		this.salvaStato();
+		this.mostraToast('Account creato · 0 XP · Trust Score 0,50');
 		return { ok: true };
 	}
 
@@ -394,7 +627,7 @@ class GymReportStore {
 		if (!account || !account.salt || !account.passwordVerifier) {
 			return {
 				ok: false,
-				errore: 'Account non trovato in questa sessione. Registrati oppure usa il profilo demo.'
+				errore: 'Account non trovato. Registrati oppure usa il profilo demo.'
 			};
 		}
 
@@ -404,6 +637,7 @@ class GymReportStore {
 		}
 
 		this.utenteCorrenteId = account.id;
+		this.salvaStato();
 		this.mostraToast(`Bentornato, ${account.username}.`);
 		return { ok: true };
 	}
@@ -412,12 +646,15 @@ class GymReportStore {
 		const account = this.accounts.find((a) => a.id === this.utenteCorrenteId);
 		if (account) {
 			account.notificheAttive = attive;
+			this.salvaStato();
 		}
 	}
 
 	disconnetti(): void {
 		this.utenteCorrenteId = null;
 		this.ultimaSegnalazioneId = null;
+		this.ultimaRicompensa = null;
+		this.salvaStato();
 		this.mostraToast('Disconnessione effettuata.');
 	}
 
@@ -429,6 +666,8 @@ class GymReportStore {
 		this.accounts = this.accounts.filter((a) => a.id !== id);
 		this.utenteCorrenteId = null;
 		this.ultimaSegnalazioneId = null;
+		this.ultimaRicompensa = null;
+		this.salvaStato();
 		this.mostraToast('Account e dati associati eliminati definitivamente.');
 		return true;
 	}

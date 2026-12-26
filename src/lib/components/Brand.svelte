@@ -8,15 +8,15 @@
 	let { compact = false }: Props = $props();
 </script>
 
-<span class="flex items-center gap-3">
+<span class="inline-flex items-center gap-2.5">
 	<span
-		class="grid size-10 shrink-0 place-items-center rounded-[11px] bg-lime text-base shadow-[0_0_20px_#bcff5240]"
+		class="grid size-9 shrink-0 place-items-center rounded-[var(--radius-control)] bg-brand text-brand-fg"
 	>
-		<Icon name="pulse" size={23} />
+		<Icon name="pulse" size={20} />
 	</span>
 	{#if !compact}
-		<span class="text-xl font-black tracking-[-.06em] whitespace-nowrap">
-			GYM<span class="text-lime">REPORT</span>
+		<span class="text-lg font-extrabold tracking-[-0.025em] whitespace-nowrap text-ink">
+			Gym <span class="text-brand-text">Report</span>
 		</span>
 	{/if}
 </span>

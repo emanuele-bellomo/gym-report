@@ -29,11 +29,11 @@
 	aria-valuemax={max}
 	aria-valuenow={value}
 	aria-valuetext={valueText}
-	class={cn('h-1.5 w-full overflow-hidden rounded-full bg-line', className)}
+	class={cn('h-2 w-full overflow-hidden rounded-full bg-surface-subtle', className)}
 >
 	<div
 		class={cn(
-			'h-full origin-left rounded-full bg-lime motion-safe:animate-[fill-across_.48s_ease-out_backwards] motion-safe:transition-[width] motion-safe:duration-300',
+			'h-full origin-left rounded-full bg-brand motion-safe:transition-[width] motion-safe:duration-300',
 			barClass
 		)}
 		style={`width: ${percentage}%`}

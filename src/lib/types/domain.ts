@@ -59,7 +59,6 @@ export interface Palestra {
 	regione: string;
 	latitudine: number;
 	longitudine: number;
-	immagineUrl?: string;
 	sitoUfficiale?: string;
 	microAree: MicroArea[];
 	indiceAffollamento: number | null;

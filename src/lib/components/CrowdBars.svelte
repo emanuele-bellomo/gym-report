@@ -10,7 +10,7 @@
 	let { indice, livello }: Props = $props();
 
 	const totalSegments = 8;
-	let color = $derived(livello ? LIVELLO_META_MAP[livello].colore : '#a8bccb');
+	let color = $derived(livello ? LIVELLO_META_MAP[livello].colore : 'var(--crowd-none)');
 	let filled = $derived(
 		indice !== null
 			? Math.min(totalSegments, Math.max(1, Math.ceil((indice / 100) * totalSegments)))
@@ -22,11 +22,11 @@
 
 <div class="flex gap-1.5" aria-hidden="true">
 	{#each Array.from({ length: totalSegments }, (_, i) => i) as i (i)}
-		<span class="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+		<span class="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-subtle">
 			{#if i < filled}
 				<span
-					class="block h-full origin-left rounded-full motion-safe:animate-[fill-across_.25s_ease-out_backwards]"
-					style={`background-color: ${color}; animation-delay: ${i * 28}ms`}
+					class="block h-full origin-left rounded-full motion-safe:animate-[fill-across_.18s_ease-out]"
+					style={`background-color: ${color}`}
 				></span>
 			{/if}
 		</span>

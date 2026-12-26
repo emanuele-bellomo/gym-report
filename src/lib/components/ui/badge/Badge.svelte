@@ -3,7 +3,8 @@
 	import type { HTMLAttributes } from 'svelte/elements';
 	import { cn } from '#lib/utils.ts';
 
-	type Variant = 'default' | 'lime' | 'secondary' | 'outline' | 'destructive';
+	type Variant =
+		'default' | 'brand' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning';
 
 	interface Props extends HTMLAttributes<HTMLSpanElement> {
 		variant?: Variant;
@@ -14,17 +15,19 @@
 	let { variant = 'default', class: className = '', children, ...rest }: Props = $props();
 
 	const variants: Record<Variant, string> = {
-		default: 'border-line bg-panel text-foreground',
-		lime: 'border-lime/35 bg-[#18291f] text-lime',
-		secondary: 'border-[#a9dcff]/25 bg-[#09131d] text-foreground',
-		outline: 'border-line bg-transparent text-muted-foreground',
-		destructive: 'border-destructive/40 bg-[#2a1518] text-destructive'
+		default: 'border-border bg-surface-subtle text-ink',
+		brand: 'border-brand-soft-border bg-brand-soft text-brand-text',
+		secondary: 'border-border bg-surface text-ink-secondary',
+		outline: 'border-border bg-transparent text-ink-muted',
+		destructive: 'border-danger-border bg-danger-soft text-danger-text',
+		success: 'border-success-border bg-success-soft text-success-text',
+		warning: 'border-warning-border bg-warning-soft text-warning-text'
 	};
 </script>
 
 <span
 	class={cn(
-		'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold',
+		'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold',
 		variants[variant],
 		className
 	)}

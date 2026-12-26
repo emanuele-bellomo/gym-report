@@ -136,11 +136,23 @@ export function calcolaCooldownMs(
 	return Math.max(0, ultimo + RATE_LIMIT_MS - oraMs);
 }
 
+/** Restituisce il motivo specifico se la nota viola le regole di moderazione, altrimenti null. */
+export function motivoModerazioneNote(note: string): string | null {
+	if (!note.trim()) return null;
+	const normalizzato = note.normalize('NFKC').toLocaleLowerCase('it');
+	if (/(?:https?:\/\/|www\.)/iu.test(normalizzato)) {
+		return 'Rimuovi link o indirizzi web dalla nota.';
+	}
+	if (/(?:\b[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:\+?\d[\s().-]*){9,}\b)/iu.test(normalizzato)) {
+		return 'Rimuovi email o numeri di telefono dalla nota.';
+	}
+	if (/\b(?:vaffanculo|stronz[oaie]|ti ammazzo|ti uccido)\b/iu.test(normalizzato)) {
+		return 'Rimuovi linguaggio offensivo dalla nota.';
+	}
+	return null;
+}
+
 /** Controllo moderazione lato client (pre-validazione prima di IServizioModerazione backend). */
 export function verificaContenutoNote(note: string): boolean {
-	if (!note.trim()) return true;
-	const normalizzato = note.normalize('NFKC').toLocaleLowerCase('it');
-	const vietato =
-		/(?:https?:\/\/|www\.|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:\+?\d[\s().-]*){9,}\b|\b(?:vaffanculo|stronz[oaie]|ti ammazzo|ti uccido)\b)/iu;
-	return !vietato.test(normalizzato);
+	return motivoModerazioneNote(note) === null;
 }

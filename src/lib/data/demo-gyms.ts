@@ -18,7 +18,6 @@ interface DemoGymRow {
 	indirizzo: string;
 	latitudine: number;
 	longitudine: number;
-	immagineUrl?: string;
 	sitoUfficiale: string;
 }
 
@@ -32,7 +31,6 @@ const DEMO_GYM_ROWS: readonly DemoGymRow[] = [
 		indirizzo: 'Via Gustavo Fara 41/A',
 		latitudine: 45.4851692,
 		longitudine: 9.1984749,
-		immagineUrl: '/images/gym-1.webp',
 		sitoUfficiale: 'https://www.fitexpress.it/club/milano-isola/'
 	},
 	{
@@ -44,7 +42,6 @@ const DEMO_GYM_ROWS: readonly DemoGymRow[] = [
 		indirizzo: 'Via di Boccea 280/288b',
 		latitudine: 41.9094315,
 		longitudine: 12.4016762,
-		immagineUrl: '/images/gym-2.webp',
 		sitoUfficiale: 'https://www.fitexpress.it/club/roma-boccea/'
 	},
 	{
@@ -56,7 +53,6 @@ const DEMO_GYM_ROWS: readonly DemoGymRow[] = [
 		indirizzo: 'Contrada Valcorrente 23',
 		latitudine: 37.5380439,
 		longitudine: 14.9635506,
-		immagineUrl: '/images/gym-3.webp',
 		sitoUfficiale: 'https://www.fitexpress.it/club/catania-etnapolis/'
 	},
 	{
@@ -68,7 +64,6 @@ const DEMO_GYM_ROWS: readonly DemoGymRow[] = [
 		indirizzo: 'Località Belvedere',
 		latitudine: 43.4152732,
 		longitudine: 11.1554146,
-		immagineUrl: '/images/gym-4.webp',
 		sitoUfficiale: 'https://www.fitexpress.it/club/colle-di-val-d-elsa/'
 	},
 	{
@@ -80,7 +75,6 @@ const DEMO_GYM_ROWS: readonly DemoGymRow[] = [
 		indirizzo: 'Via Eugenio Curiel 25',
 		latitudine: 45.3892885,
 		longitudine: 9.1754723,
-		immagineUrl: '/images/gym-5.webp',
 		sitoUfficiale: 'https://www.fitexpress.it/club/milano-fiordaliso/'
 	},
 	{
@@ -92,7 +86,6 @@ const DEMO_GYM_ROWS: readonly DemoGymRow[] = [
 		indirizzo: 'Via Santa Maria la Nova',
 		latitudine: 40.9334871,
 		longitudine: 14.3514061,
-		immagineUrl: '/images/gym-6.webp',
 		sitoUfficiale: 'https://www.fitexpress.it/club/acerra/'
 	},
 	{
@@ -104,7 +97,6 @@ const DEMO_GYM_ROWS: readonly DemoGymRow[] = [
 		indirizzo: 'Corso Torino 6',
 		latitudine: 45.0837028,
 		longitudine: 7.4121666,
-		immagineUrl: '/images/gym-7.webp',
 		sitoUfficiale: 'https://www.fitexpress.it/club/avigliana/'
 	},
 	{
@@ -116,7 +108,6 @@ const DEMO_GYM_ROWS: readonly DemoGymRow[] = [
 		indirizzo: 'Via Alberto Ascari 55',
 		latitudine: 44.1563467,
 		longitudine: 12.2403145,
-		immagineUrl: '/images/gym-1.webp',
 		sitoUfficiale: 'https://www.fitexpress.it/club/cesena/'
 	},
 	{
@@ -128,7 +119,6 @@ const DEMO_GYM_ROWS: readonly DemoGymRow[] = [
 		indirizzo: 'Via Ruggero Bardazzi 15',
 		latitudine: 43.7924108,
 		longitudine: 11.2168694,
-		immagineUrl: '/images/gym-2.webp',
 		sitoUfficiale: 'https://www.fitexpress.it/club/firenze/'
 	}
 ];
@@ -144,7 +134,6 @@ export const DEMO_PALESTRE: readonly Palestra[] = DEMO_GYM_ROWS.map((row) => {
 		regione: row.regione,
 		latitudine: row.latitudine,
 		longitudine: row.longitudine,
-		immagineUrl: row.immagineUrl,
 		sitoUfficiale: row.sitoUfficiale,
 		microAree: creaMicroAree(id),
 		indiceAffollamento: null,

@@ -28,27 +28,27 @@
 
 	const variantClasses: Record<Variant, string> = {
 		default:
-			'bg-lime text-base font-bold shadow-[0_4px_20px_#bcff5228] hover:bg-[#d0ff83] disabled:bg-line disabled:text-muted-foreground disabled:shadow-none',
+			'bg-brand text-brand-fg font-semibold hover:bg-brand-hover disabled:bg-surface-subtle disabled:text-ink-muted',
 		secondary:
-			'border border-line bg-panel/80 text-foreground font-semibold hover:border-muted-foreground disabled:opacity-50',
+			'border border-border bg-surface text-ink font-semibold hover:border-border-strong hover:bg-surface-subtle disabled:opacity-50',
 		outline:
-			'border border-line bg-transparent text-muted-foreground font-semibold hover:border-muted-foreground hover:text-foreground disabled:opacity-50',
+			'border border-border bg-transparent text-ink-secondary font-semibold hover:border-border-strong hover:bg-surface-subtle hover:text-ink disabled:opacity-50',
 		ghost:
-			'bg-transparent text-muted-foreground font-semibold hover:bg-panel hover:text-foreground',
+			'bg-transparent text-ink-secondary font-semibold hover:bg-surface-subtle hover:text-ink disabled:opacity-50',
 		destructive:
-			'bg-destructive text-destructive-foreground font-bold hover:bg-[#ffa89f] disabled:bg-line disabled:text-muted-foreground'
+			'bg-danger text-danger-fg font-semibold hover:bg-danger-hover disabled:bg-surface-subtle disabled:text-ink-muted'
 	};
 
 	const sizeClasses: Record<Size, string> = {
-		default: 'min-h-11 px-4 py-2.5 text-sm rounded-xl',
-		sm: 'min-h-9 px-3 py-1.5 text-xs rounded-lg',
-		lg: 'min-h-12 px-5 py-3 text-sm rounded-xl',
-		icon: 'size-11 rounded-xl'
+		default: 'min-h-11 px-4 py-2.5 text-sm rounded-[var(--radius-control)]',
+		sm: 'min-h-11 sm:min-h-9 px-3.5 py-2 sm:py-1.5 text-xs rounded-[var(--radius-control)]',
+		lg: 'min-h-12 px-5 py-3 text-sm rounded-[var(--radius-control)]',
+		icon: 'size-11 rounded-[var(--radius-control)]'
 	};
 
 	let classes = $derived(
 		cn(
-			'inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:cursor-not-allowed',
+			'inline-flex items-center justify-center gap-2 whitespace-normal text-center leading-snug disabled:cursor-not-allowed',
 			variantClasses[variant],
 			sizeClasses[size],
 			className

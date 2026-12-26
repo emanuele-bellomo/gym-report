@@ -1,13 +1,16 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+
 	interface Props {
 		value: number;
 		duration?: number;
 	}
 
-	let { value, duration = 450 }: Props = $props();
+	let { value, duration = 400 }: Props = $props();
 
-	let display = $state(0);
-	let lastShown = 0;
+	const initialValue = untrack(() => value);
+	let display = $state(initialValue);
+	let lastShown = initialValue;
 
 	$effect(() => {
 		const target = value;

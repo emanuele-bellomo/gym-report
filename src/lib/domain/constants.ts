@@ -21,6 +21,9 @@ export interface LivelloMeta {
 	breve: string;
 	descrizione: string;
 	colore: string;
+	bg: string;
+	testo: string;
+	bordo: string;
 	valoreDefault: number;
 	segmenti: number;
 }
@@ -31,7 +34,10 @@ export const LIVELLI_AFFOLLAMENTO: readonly LivelloMeta[] = [
 		label: 'Libera',
 		breve: 'Libera',
 		descrizione: 'Macchinari subito disponibili, zero attese',
-		colore: '#52ffb8',
+		colore: 'var(--crowd-free)',
+		bg: 'var(--crowd-free-bg)',
+		testo: 'var(--crowd-free-text)',
+		bordo: 'var(--crowd-free-border)',
 		valoreDefault: 15,
 		segmenti: 2
 	},
@@ -40,7 +46,10 @@ export const LIVELLI_AFFOLLAMENTO: readonly LivelloMeta[] = [
 		label: 'Poco affollata',
 		breve: 'Basso',
 		descrizione: 'Allenamento fluido con spazio libero',
-		colore: '#bcff52',
+		colore: 'var(--crowd-low)',
+		bg: 'var(--crowd-low-bg)',
+		testo: 'var(--crowd-low-text)',
+		bordo: 'var(--crowd-low-border)',
 		valoreDefault: 38,
 		segmenti: 4
 	},
@@ -49,7 +58,10 @@ export const LIVELLI_AFFOLLAMENTO: readonly LivelloMeta[] = [
 		label: 'Affollata',
 		breve: 'Medio',
 		descrizione: 'Qualche attesa su rack e panche principali',
-		colore: '#ffd077',
+		colore: 'var(--crowd-busy)',
+		bg: 'var(--crowd-busy-bg)',
+		testo: 'var(--crowd-busy-text)',
+		bordo: 'var(--crowd-busy-border)',
 		valoreDefault: 65,
 		segmenti: 6
 	},
@@ -58,7 +70,10 @@ export const LIVELLI_AFFOLLAMENTO: readonly LivelloMeta[] = [
 		label: 'Piena',
 		breve: 'Piena',
 		descrizione: 'Picco di affluenza, attese elevate',
-		colore: '#ff8b80',
+		colore: 'var(--crowd-full)',
+		bg: 'var(--crowd-full-bg)',
+		testo: 'var(--crowd-full-text)',
+		bordo: 'var(--crowd-full-border)',
 		valoreDefault: 90,
 		segmenti: 8
 	}

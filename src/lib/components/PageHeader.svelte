@@ -16,15 +16,15 @@
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
 			href={backHref}
-			class="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
+			class="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink-muted hover:text-ink"
 		>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			<Icon name="back" size={17} />
+			<Icon name="back" size={16} />
 			{backLabel}
 		</a>
 	{/if}
-	<h1 class="text-3xl font-extrabold tracking-[-.05em] sm:text-4xl">{title}</h1>
+	<h1 class="text-2xl font-bold tracking-[-0.025em] text-ink sm:text-3xl">{title}</h1>
 	{#if subtitle}
-		<p class="mt-2 text-sm leading-6 text-muted-foreground">{subtitle}</p>
+		<p class="mt-1.5 max-w-[68ch] text-sm leading-6 text-ink-muted">{subtitle}</p>
 	{/if}
 </div>

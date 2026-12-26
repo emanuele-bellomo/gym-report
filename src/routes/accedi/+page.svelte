@@ -2,7 +2,9 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import Brand from '#lib/components/Brand.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import Button from '#lib/components/ui/button/Button.svelte';
 	import { appStore } from '#lib/stores/app.svelte.ts';
 
@@ -10,17 +12,74 @@
 	let username = $state('');
 	let email = $state('');
 	let password = $state('');
+	let showPassword = $state(false);
+	let usernameError = $state('');
+	let emailError = $state('');
+	let passwordError = $state('');
 	let error = $state('');
 	let busy = $state(false);
+
+	let usernameInput: HTMLInputElement | undefined = $state();
+	let emailInput: HTMLInputElement | undefined = $state();
+	let passwordInput: HTMLInputElement | undefined = $state();
+
+	let utente = $derived(appStore.utente);
 
 	let redirectTo = $derived.by(() => {
 		const target = page.url.searchParams.get('redirect');
 		return target && target.startsWith('/') && !target.startsWith('//') ? target : '/';
 	});
 
+	let guestHref = $derived(
+		redirectTo.startsWith('/segnala/') ? redirectTo.replace('/segnala/', '/palestre/') : '/'
+	);
+
+	function validateFields(): boolean {
+		usernameError = '';
+		emailError = '';
+		passwordError = '';
+		error = '';
+
+		let firstInvalid: HTMLInputElement | undefined;
+
+		if (isRegister) {
+			const u = username.trim();
+			if (!u) {
+				usernameError = 'Inserisci uno username.';
+				firstInvalid ??= usernameInput;
+			} else if (!/^[\p{L}\p{N}_.-]{3,24}$/u.test(u)) {
+				usernameError = 'Usa 3–24 caratteri (lettere, numeri, . _ -).';
+				firstInvalid ??= usernameInput;
+			}
+		}
+
+		const e = email.trim();
+		if (!e) {
+			emailError = 'Inserisci il tuo indirizzo email.';
+			firstInvalid ??= emailInput;
+		} else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) {
+			emailError = 'Inserisci un indirizzo email valido (es. nome@esempio.it).';
+			firstInvalid ??= emailInput;
+		}
+
+		if (!password) {
+			passwordError = 'Inserisci la password.';
+			firstInvalid ??= passwordInput;
+		} else if (isRegister && password.length < 6) {
+			passwordError = 'La password deve contenere almeno 6 caratteri.';
+			firstInvalid ??= passwordInput;
+		}
+
+		if (firstInvalid) {
+			firstInvalid.focus();
+			return false;
+		}
+		return true;
+	}
+
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
-		error = '';
+		if (!validateFields()) return;
 		busy = true;
 		try {
 			const res = isRegister
@@ -48,134 +107,203 @@
 	<title>{isRegister ? 'Crea un account' : 'Accedi'} — Gym Report</title>
 </svelte:head>
 
-<div class="min-h-dvh bg-[#09111c] lg:grid lg:grid-cols-[minmax(440px,0.92fr)_minmax(0,1.08fr)]">
-	<div
-		class="relative isolate h-[clamp(180px,26svh,250px)] overflow-hidden bg-[#09111c] lg:order-2 lg:h-full lg:min-h-dvh lg:border-l lg:border-line"
-	>
-		<img
-			src="/images/gym-login-athlete.png"
-			alt=""
-			class="absolute inset-0 size-full object-cover object-[center_18%] lg:object-top"
-		/>
-		<div
-			class="absolute inset-0 bg-linear-to-t from-[#09111c] via-transparent to-transparent lg:hidden"
-		></div>
-	</div>
-
-	<main class="flex min-w-0 items-center justify-center px-5 pt-3 pb-10 sm:px-10 lg:py-10">
-		<section aria-labelledby="auth-title" class="w-full max-w-[400px]">
-			<a
-				href={resolve('/')}
-				class="mb-5 inline-flex min-h-11 items-center gap-2.5 rounded-lg text-[1rem] font-extrabold tracking-[.14em] text-foreground"
-			>
-				<span class="grid size-9 place-items-center rounded-[10px] bg-[#192923] text-lime">
-					<Icon name="dumbbell" size={22} />
-				</span>
-				GYM REPORT
-			</a>
-
-			<h1
-				id="auth-title"
-				class="text-[clamp(2rem,5vw,2.65rem)] leading-tight font-bold tracking-[-.055em]"
-			>
-				{isRegister ? 'Crea un account' : 'Accedi a Gym Report'}
-			</h1>
-			<p class="mt-2 mb-5 text-sm leading-6 text-muted-foreground">
-				{isRegister
-					? 'Registrati per inviare report verificati, accumulare XP e far crescere il tuo Trust Score.'
-					: 'Accedi per inviare segnalazioni in palestra, sbloccare badge e monitorare la tua streak.'}
-			</p>
-
-			<form class="grid gap-3.5" onsubmit={handleSubmit}>
-				{#if isRegister}
-					<label class="grid gap-1.5 text-sm font-semibold">
-						Username
-						<input
-							bind:value={username}
-							name="username"
-							required
-							minlength={3}
-							maxlength={24}
-							autocomplete="username"
-							placeholder="es. AtletaVerde"
-							class="min-h-12 w-full rounded-xl border border-line bg-base/85 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground"
-						/>
-					</label>
-				{/if}
-
-				<label class="grid gap-1.5 text-sm font-semibold">
-					Email
-					<input
-						bind:value={email}
-						name="email"
-						type="email"
-						required
-						maxlength={100}
-						autocomplete="email"
-						placeholder="nome@esempio.it"
-						class="min-h-12 w-full rounded-xl border border-line bg-base/85 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground"
-					/>
-				</label>
-
-				<label class="grid gap-1.5 text-sm font-semibold">
-					Password (almeno 6 caratteri)
-					<input
-						bind:value={password}
-						name="password"
-						type="password"
-						required
-						minlength={6}
-						maxlength={128}
-						autocomplete={isRegister ? 'new-password' : 'current-password'}
-						placeholder="••••••••"
-						class="min-h-12 w-full rounded-xl border border-line bg-base/85 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground"
-					/>
-				</label>
-
-				{#if error}
-					<p role="alert" class="text-sm text-destructive">{error}</p>
-				{/if}
-
-				<Button type="submit" size="lg" disabled={busy} class="mt-1 w-full">
-					{busy ? 'Verifica in corso…' : isRegister ? 'Registrati' : 'Accedi'}
-					<Icon name="right" size={18} />
-				</Button>
-			</form>
-
-			<div class="my-4 flex items-center gap-3 text-xs text-muted-foreground">
-				<span class="h-px flex-1 bg-line"></span>
-				Accesso rapido sviluppo
-				<span class="h-px flex-1 bg-line"></span>
-			</div>
-
-			<div class="grid gap-2.5">
-				<Button variant="secondary" size="lg" disabled={busy} class="w-full" onclick={enterDemo}>
-					<Icon name="bolt" size={17} class="text-lime" />
-					Entra con profilo demo (@AtletaDemo)
-				</Button>
-
-				<Button variant="outline" size="lg" href="/" class="w-full">
-					Continua come ospite (sola consultazione)
-					<Icon name="right" size={16} />
-				</Button>
-			</div>
-
-			<div class="mt-4 flex flex-wrap items-center justify-center gap-x-1.5 text-sm">
-				<span class="text-muted-foreground">
-					{isRegister ? 'Hai già un account?' : 'Non hai ancora un account?'}
-				</span>
-				<button
-					type="button"
-					disabled={busy}
-					onclick={() => {
-						isRegister = !isRegister;
-						error = '';
-					}}
-					class="min-h-10 rounded-md px-1 font-bold text-lime hover:underline"
+<div class="flex min-h-dvh items-center justify-center bg-canvas px-4 py-8 text-ink sm:px-6">
+	<main class="surface-card w-full max-w-[440px] p-5 sm:p-8">
+		<section aria-labelledby="auth-title">
+			<div class="mb-6 flex items-center justify-between gap-3">
+				<a
+					href={resolve('/')}
+					class="inline-flex min-h-11 items-center rounded-lg"
+					aria-label="Gym Report, torna alla home"
 				>
-					{isRegister ? 'Accedi' : 'Registrati'}
-				</button>
+					<Brand />
+				</a>
+				<ThemeToggle />
 			</div>
+
+			{#if utente}
+				<h1 id="auth-title" class="text-2xl font-bold tracking-[-0.025em] text-ink sm:text-3xl">
+					Accesso già attivo
+				</h1>
+				<p class="mt-2 mb-5 text-sm leading-6 text-ink-muted">
+					Hai già effettuato l’accesso come <strong class="text-ink">@{utente.username}</strong>.
+				</p>
+				<div class="grid gap-2.5">
+					<Button size="lg" href={redirectTo} class="w-full">
+						Continua
+						<Icon name="right" size={17} />
+					</Button>
+					<Button
+						variant="secondary"
+						size="lg"
+						class="w-full"
+						onclick={() => appStore.disconnetti()}
+					>
+						<Icon name="logout" size={16} />
+						Cambia account
+					</Button>
+				</div>
+			{:else}
+				<h1 id="auth-title" class="text-2xl font-bold tracking-[-0.025em] text-ink sm:text-3xl">
+					{isRegister ? 'Crea un account' : 'Accedi a Gym Report'}
+				</h1>
+				<p class="mt-1.5 mb-5 text-sm leading-6 text-ink-muted">
+					{isRegister
+						? 'Registrati per inviare report verificati, accumulare XP e far crescere il tuo Trust Score.'
+						: 'Accedi per inviare segnalazioni in palestra, salvare i progressi e sbloccare badge.'}
+				</p>
+
+				<form class="grid gap-3.5" onsubmit={handleSubmit} novalidate>
+					{#if isRegister}
+						<div class="grid gap-1.5">
+							<label for="auth-username" class="text-sm font-semibold text-ink">Username</label>
+							<input
+								id="auth-username"
+								bind:this={usernameInput}
+								bind:value={username}
+								name="username"
+								maxlength={24}
+								autocomplete="username"
+								placeholder="es. AtletaMilano"
+								aria-invalid={Boolean(usernameError)}
+								aria-describedby={usernameError ? 'username-error' : 'username-hint'}
+								oninput={() => (usernameError = '')}
+								class={`min-h-11 w-full rounded-[var(--radius-control)] border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand ${
+									usernameError ? 'border-danger' : 'border-border'
+								}`}
+							/>
+							{#if usernameError}
+								<p id="username-error" role="alert" class="text-xs font-semibold text-danger-text">
+									{usernameError}
+								</p>
+							{:else}
+								<p id="username-hint" class="text-xs text-ink-muted">
+									3–24 caratteri (lettere, numeri, . _ -).
+								</p>
+							{/if}
+						</div>
+					{/if}
+
+					<div class="grid gap-1.5">
+						<label for="auth-email" class="text-sm font-semibold text-ink">Email</label>
+						<input
+							id="auth-email"
+							bind:this={emailInput}
+							bind:value={email}
+							name="email"
+							type="email"
+							maxlength={100}
+							autocomplete="email"
+							placeholder="nome@esempio.it"
+							aria-invalid={Boolean(emailError)}
+							aria-describedby={emailError ? 'email-error' : undefined}
+							oninput={() => (emailError = '')}
+							class={`min-h-11 w-full rounded-(--radius-control) border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand ${
+								emailError ? 'border-danger' : 'border-border'
+							}`}
+						/>
+						{#if emailError}
+							<p id="email-error" role="alert" class="text-xs font-semibold text-danger-text">
+								{emailError}
+							</p>
+						{/if}
+					</div>
+
+					<div class="grid gap-1.5">
+						<label for="auth-password" class="text-sm font-semibold text-ink">
+							{isRegister ? 'Password (almeno 6 caratteri)' : 'Password'}
+						</label>
+						<div class="relative flex items-center">
+							<input
+								id="auth-password"
+								bind:this={passwordInput}
+								bind:value={password}
+								name="password"
+								type={showPassword ? 'text' : 'password'}
+								maxlength={128}
+								autocomplete={isRegister ? 'new-password' : 'current-password'}
+								placeholder="••••••••"
+								aria-invalid={Boolean(passwordError)}
+								aria-describedby={passwordError ? 'password-error' : undefined}
+								oninput={() => (passwordError = '')}
+								class={`min-h-11 w-full rounded-(--radius-control) border bg-surface py-2.5 pr-12 pl-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand ${
+									passwordError ? 'border-danger' : 'border-border'
+								}`}
+							/>
+							<button
+								type="button"
+								aria-pressed={showPassword}
+								aria-label={showPassword ? 'Nascondi password' : 'Mostra password'}
+								onclick={() => (showPassword = !showPassword)}
+								class="absolute right-0 grid size-11 place-items-center rounded-[var(--radius-control)] text-ink-muted hover:text-ink"
+							>
+								<Icon name={showPassword ? 'eyeOff' : 'eye'} size={17} />
+							</button>
+						</div>
+						{#if passwordError}
+							<p id="password-error" role="alert" class="text-xs font-semibold text-danger-text">
+								{passwordError}
+							</p>
+						{/if}
+					</div>
+
+					{#if error}
+						<p
+							role="alert"
+							class="rounded-(--radius-control) border border-danger-border bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger-text"
+						>
+							{error}
+						</p>
+					{/if}
+
+					<Button type="submit" size="lg" disabled={busy} class="mt-1 w-full">
+						{busy ? 'Verifica in corso…' : isRegister ? 'Registrati' : 'Accedi'}
+						<Icon name="right" size={17} />
+					</Button>
+				</form>
+
+				<div class="my-5 flex items-center gap-3 text-xs font-medium text-ink-muted">
+					<span class="h-px flex-1 bg-border-subtle"></span>
+					Accesso dimostrativo
+					<span class="h-px flex-1 bg-border-subtle"></span>
+				</div>
+
+				<div class="grid gap-2.5">
+					<Button variant="secondary" size="lg" disabled={busy} class="w-full" onclick={enterDemo}>
+						<Icon name="bolt" size={17} class="shrink-0 text-brand-text" />
+						<span>Entra con profilo demo (@AtletaDemo)</span>
+					</Button>
+
+					<Button variant="outline" size="lg" href={guestHref} class="w-full">
+						<span>
+							{guestHref.startsWith('/palestre/')
+								? 'Torna alla palestra come ospite'
+								: 'Continua come ospite'}
+						</span>
+						<Icon name="right" size={16} class="shrink-0" />
+					</Button>
+				</div>
+
+				<div class="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-sm">
+					<span class="text-ink-muted">
+						{isRegister ? 'Hai già un account?' : 'Non hai ancora un account?'}
+					</span>
+					<button
+						type="button"
+						disabled={busy}
+						onclick={() => {
+							isRegister = !isRegister;
+							usernameError = '';
+							emailError = '';
+							passwordError = '';
+							error = '';
+						}}
+						class="min-h-11 rounded-md px-2 font-bold text-brand-text hover:underline"
+					>
+						{isRegister ? 'Accedi' : 'Registrati'}
+					</button>
+				</div>
+			{/if}
 		</section>
 	</main>
 </div>
