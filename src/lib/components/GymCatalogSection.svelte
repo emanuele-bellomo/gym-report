@@ -112,9 +112,9 @@
 
 <section aria-labelledby="gyms-section-title">
 	<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-		<h1 id="gyms-section-title" class="text-2xl font-bold tracking-[-0.025em] text-ink sm:text-3xl">
+		<h2 id="gyms-section-title" class="text-2xl font-bold tracking-[-0.025em] text-ink sm:text-3xl">
 			{posizione ? 'Palestre vicino a te' : 'Palestre in Italia'}
-		</h1>
+		</h2>
 		<p class="text-sm font-medium text-ink-muted tabular-nums" role="status">
 			{risultati.length}
 			{risultati.length === 1 ? 'palestra' : 'palestre'}

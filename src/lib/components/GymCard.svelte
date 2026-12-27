@@ -4,6 +4,7 @@
 	import CrowdBars from './CrowdBars.svelte';
 	import Icon from './Icon.svelte';
 	import Button from './ui/button/Button.svelte';
+	import { LIVELLO_META_MAP } from '#lib/domain/constants.ts';
 	import { appStore } from '#lib/stores/app.svelte.ts';
 	import { formatKm, formatTempoTrascorso } from '#lib/utils.ts';
 	import type { Palestra, StatoPalestraLive } from '#lib/types/domain.ts';
@@ -21,12 +22,22 @@
 	let segnalaHref = $derived(resolve('/segnala/[id]', { id: encodeURIComponent(palestra.id) }));
 	let preferita = $derived(appStore.isPreferita(palestra.id));
 	let vicinaPerSegnalare = $derived(distanzaKm !== null && distanzaKm <= 0.15);
+	let livelloMeta = $derived(
+		!stato.assenzaDatiRecenti && stato.livelloAttuale
+			? LIVELLO_META_MAP[stato.livelloAttuale]
+			: null
+	);
+	let borderColor = $derived(livelloMeta?.bordo ?? 'var(--crowd-none-border)');
+	let hoverBorderColor = $derived(livelloMeta?.colore ?? 'var(--border-strong)');
 </script>
 
 <article
-	class={`surface-card relative flex min-w-0 flex-col p-4 text-left transition-colors hover:border-border-strong ${
-		stato.assenzaDatiRecenti ? 'border-dashed bg-surface-subtle/55' : ''
-	}`}
+	style:--card-border={borderColor}
+	style:--card-border-hover={hoverBorderColor}
+	class={[
+		'gym-card surface-card relative flex min-w-0 flex-col p-4 text-left transition-colors',
+		stato.assenzaDatiRecenti && 'gym-card-stale'
+	]}
 >
 	<div class="flex items-start justify-between gap-2">
 		<div class="flex flex-wrap items-center gap-1.5">
@@ -112,3 +123,19 @@
 		</Button>
 	</div>
 </article>
+
+<style>
+	.gym-card {
+		border-width: 2px;
+		border-color: var(--card-border);
+	}
+
+	.gym-card:hover {
+		border-color: var(--card-border-hover);
+	}
+
+	.gym-card-stale {
+		border-style: dashed;
+		background-color: color-mix(in srgb, var(--bg-surface-subtle) 55%, var(--bg-surface));
+	}
+</style>
