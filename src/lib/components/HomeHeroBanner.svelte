@@ -12,12 +12,12 @@
 		aria-hidden="true"
 		decoding="async"
 		fetchpriority="high"
-		class="hero-image pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover object-[78%_26%] select-none sm:w-[70%] lg:w-[68%]"
+		class="hero-image pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover object-[78%_26%] select-none"
 	/>
 	<div aria-hidden="true" class="hero-scrim pointer-events-none absolute inset-0"></div>
 
 	<div
-		class="relative z-10 flex min-h-56 flex-col justify-center px-5 py-7 sm:min-h-64 sm:px-8 sm:py-9 lg:min-h-72 lg:px-10 lg:py-11"
+		class="relative z-10 flex min-h-56 flex-col justify-center px-5 py-7 sm:min-h-0 sm:px-7 sm:py-6 lg:px-8 lg:py-7"
 	>
 		<div class="max-w-lg">
 			<div
@@ -63,6 +63,30 @@
 	}
 
 	@media (min-width: 640px) {
+		.hero-image {
+			top: auto;
+			bottom: 0;
+			right: 0;
+			width: auto;
+			max-width: none;
+			height: 122%;
+			object-position: right bottom;
+			-webkit-mask-image: linear-gradient(
+				to right,
+				transparent 0%,
+				rgb(0 0 0 / 0.25) 14%,
+				rgb(0 0 0 / 0.85) 30%,
+				#000000 44%
+			);
+			mask-image: linear-gradient(
+				to right,
+				transparent 0%,
+				rgb(0 0 0 / 0.25) 14%,
+				rgb(0 0 0 / 0.85) 30%,
+				#000000 44%
+			);
+		}
+
 		.hero-scrim {
 			background: var(--hero-scrim-desktop);
 		}

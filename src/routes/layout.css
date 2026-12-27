@@ -17,11 +17,9 @@
 	--hero-scrim-desktop: linear-gradient(
 		90deg,
 		#ffffff 0%,
-		#ffffff 34%,
-		rgb(255 255 255 / 0.92) 48%,
-		rgb(255 255 255 / 0.48) 64%,
-		rgb(255 255 255 / 0.08) 84%,
-		rgb(255 255 255 / 0) 100%
+		#ffffff 36%,
+		rgb(255 255 255 / 0.72) 48%,
+		rgb(255 255 255 / 0) 60%
 	);
 	--hero-scrim-mobile: linear-gradient(
 		90deg,
@@ -116,11 +114,9 @@
 		--hero-scrim-desktop: linear-gradient(
 			90deg,
 			#14171c 0%,
-			#14171c 34%,
-			rgb(20 23 28 / 0.92) 48%,
-			rgb(20 23 28 / 0.48) 66%,
-			rgb(20 23 28 / 0.12) 86%,
-			rgb(20 23 28 / 0) 100%
+			#14171c 36%,
+			rgb(20 23 28 / 0.72) 48%,
+			rgb(20 23 28 / 0) 60%
 		);
 		--hero-scrim-mobile: linear-gradient(
 			90deg,
@@ -207,11 +203,9 @@
 	--hero-scrim-desktop: linear-gradient(
 		90deg,
 		#14171c 0%,
-		#14171c 34%,
-		rgb(20 23 28 / 0.92) 48%,
-		rgb(20 23 28 / 0.48) 66%,
-		rgb(20 23 28 / 0.12) 86%,
-		rgb(20 23 28 / 0) 100%
+		#14171c 36%,
+		rgb(20 23 28 / 0.72) 48%,
+		rgb(20 23 28 / 0) 60%
 	);
 	--hero-scrim-mobile: linear-gradient(
 		90deg,
