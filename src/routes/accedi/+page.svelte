@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import loginImage from '#lib/assets/login.webp';
 	import Brand from '#lib/components/Brand.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
@@ -108,8 +109,10 @@
 </svelte:head>
 
 <div class="flex min-h-dvh items-center justify-center bg-canvas px-4 py-8 text-ink sm:px-6">
-	<main class="surface-card w-full max-w-[440px] p-5 sm:p-8">
-		<section aria-labelledby="auth-title">
+	<main
+		class="surface-card grid w-full max-w-[440px] overflow-hidden md:min-h-[540px] md:max-w-[900px] md:grid-cols-[minmax(0,440px)_1fr]"
+	>
+		<section aria-labelledby="auth-title" class="flex flex-col justify-center p-5 sm:p-8">
 			<div class="mb-6 flex items-center justify-between gap-3">
 				<a
 					href={resolve('/')}
@@ -305,5 +308,21 @@
 				</div>
 			{/if}
 		</section>
+
+		<div
+			aria-hidden="true"
+			class="relative hidden border-l border-border-subtle bg-surface-subtle md:block"
+		>
+			<img
+				src={loginImage}
+				alt=""
+				decoding="async"
+				fetchpriority="high"
+				class="absolute inset-0 h-full w-full object-cover object-[50%_22%] select-none"
+			/>
+			<div
+				class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10"
+			></div>
+		</div>
 	</main>
 </div>
