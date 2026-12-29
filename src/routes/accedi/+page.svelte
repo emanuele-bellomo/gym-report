@@ -108,9 +108,24 @@
 	<title>{isRegister ? 'Crea un account' : 'Accedi'} — Gym Report</title>
 </svelte:head>
 
-<div class="flex min-h-dvh items-center justify-center bg-canvas px-4 py-8 text-ink sm:px-6">
+<div
+	class="relative isolate flex min-h-dvh items-center justify-center bg-canvas px-4 py-8 text-ink sm:px-6"
+>
+	<img
+		src={loginImage}
+		alt=""
+		aria-hidden="true"
+		decoding="async"
+		fetchpriority="high"
+		class="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover object-[50%_18%] select-none md:hidden"
+	/>
+	<div
+		aria-hidden="true"
+		class="auth-mobile-scrim pointer-events-none fixed inset-0 -z-10 md:hidden"
+	></div>
+
 	<main
-		class="surface-card grid w-full max-w-[440px] overflow-hidden md:min-h-[540px] md:max-w-[900px] md:grid-cols-[minmax(0,440px)_1fr]"
+		class="auth-card surface-card grid w-full max-w-[440px] overflow-hidden md:min-h-[540px] md:max-w-[900px] md:grid-cols-[minmax(0,440px)_1fr]"
 	>
 		<section aria-labelledby="auth-title" class="flex flex-col justify-center p-5 sm:p-8">
 			<div class="mb-6 flex items-center justify-between gap-3">
@@ -326,3 +341,18 @@
 		</div>
 	</main>
 </div>
+
+<style>
+	.auth-mobile-scrim {
+		background-color: var(--auth-mobile-scrim);
+	}
+
+	@media (max-width: 767px) {
+		.auth-card {
+			background-color: var(--auth-mobile-card-bg);
+			border-color: var(--auth-mobile-card-border);
+			-webkit-backdrop-filter: blur(10px);
+			backdrop-filter: blur(10px);
+		}
+	}
+</style>
