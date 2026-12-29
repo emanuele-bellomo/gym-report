@@ -44,6 +44,7 @@ CREATE TABLE palestra (
 CREATE TABLE segnalazione (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_palestra bigint NOT NULL,
+    id_utente text NOT NULL,
     "timestamp" timestamp without time zone,
     affollamento double precision
 );
@@ -107,8 +108,20 @@ CREATE TABLE valutazionemicroarea (
     PRIMARY KEY (id_segnalazione, id_microarea)
 );
 
+ALTER TABLE fasciastorica
+    ADD CONSTRAINT fasciastorica_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id);
+
 ALTER TABLE microarea
     ADD CONSTRAINT microarea_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id);
 
 ALTER TABLE segnalazione
     ADD CONSTRAINT segnalazione_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id);
+
+ALTER TABLE segnalazione
+    ADD CONSTRAINT segnalazione_id_utente_fkey FOREIGN KEY (id_utente) REFERENCES profilo_utente(user_id);
+
+ALTER TABLE valutazionemicroarea
+    ADD CONSTRAINT valutazionemicroarea_id_segnalazione_fkey FOREIGN KEY (id_segnalazione) REFERENCES segnalazione(id);
+
+ALTER TABLE valutazionemicroarea
+    ADD CONSTRAINT valutazionemicroarea_id_microarea_fkey FOREIGN KEY (id_microarea) REFERENCES microarea(id);
