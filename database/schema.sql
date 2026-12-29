@@ -33,28 +33,14 @@ CREATE TYPE public.livelloaffollamento AS ENUM (
 ALTER TYPE public.livelloaffollamento OWNER TO nyxifea;
 
 --
--- Name: tipomacroarea; Type: TYPE; Schema: public; Owner: nyxifea
---
-
-CREATE TYPE public.tipomacroarea AS ENUM (
-    'SALA_PESI',
-    'AREA_CARDIO',
-    'SALE_CORSI',
-    'SPOGLIATOI'
-);
-
-
-ALTER TYPE public.tipomacroarea OWNER TO nyxifea;
-
---
 -- Name: tipomicroarea; Type: TYPE; Schema: public; Owner: nyxifea
 --
 
 CREATE TYPE public.tipomicroarea AS ENUM (
-    'Sala_pesi',
-    'Area-cardio',
-    'Sale-corsi',
-    'Spogliatoi'
+    'SALA_PESI',
+    'AREA_CARDIO',
+    'SALE_CORSI',
+    'SPOGLIATOI'
 );
 
 
@@ -347,4 +333,3 @@ ALTER TABLE ONLY public.segnalazione
 --
 
 \unrestrict LK9RMTs9pihTF6PDCfMw25OvNnR3NzfkrjwVASL4UcwISXmNHY3rcy6DGJXzaL7
-
