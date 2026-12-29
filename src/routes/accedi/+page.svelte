@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import loginImage from '#lib/assets/login.webp';
+	import loginMobileImage from '#lib/assets/login_mobile.webp';
 	import Brand from '#lib/components/Brand.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
@@ -109,24 +110,26 @@
 </svelte:head>
 
 <div
-	class="relative isolate flex min-h-dvh items-center justify-center bg-canvas px-4 py-8 text-ink sm:px-6"
+	class="flex min-h-dvh items-center justify-center bg-canvas px-4 py-6 text-ink sm:px-6 sm:py-8"
 >
-	<img
-		src={loginImage}
-		alt=""
-		aria-hidden="true"
-		decoding="async"
-		fetchpriority="high"
-		class="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover object-[50%_18%] select-none md:hidden"
-	/>
-	<div
-		aria-hidden="true"
-		class="auth-mobile-scrim pointer-events-none fixed inset-0 -z-10 md:hidden"
-	></div>
-
 	<main
-		class="auth-card surface-card grid w-full max-w-[440px] overflow-hidden md:min-h-[540px] md:max-w-[900px] md:grid-cols-[minmax(0,440px)_1fr]"
+		class="surface-card grid w-full max-w-[440px] overflow-hidden md:min-h-[540px] md:max-w-[900px] md:grid-cols-[minmax(0,440px)_1fr]"
 	>
+		<div
+			aria-hidden="true"
+			class="relative aspect-video max-h-52 w-full overflow-hidden border-b border-border-subtle bg-surface-subtle md:hidden"
+		>
+			<img
+				src={loginMobileImage}
+				alt=""
+				decoding="async"
+				fetchpriority="high"
+				class="h-full w-full object-cover object-[50%_35%] select-none"
+			/>
+			<div
+				class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent"
+			></div>
+		</div>
 		<section aria-labelledby="auth-title" class="flex flex-col justify-center p-5 sm:p-8">
 			<div class="mb-6 flex items-center justify-between gap-3">
 				<a
@@ -341,18 +344,3 @@
 		</div>
 	</main>
 </div>
-
-<style>
-	.auth-mobile-scrim {
-		background-color: var(--auth-mobile-scrim);
-	}
-
-	@media (max-width: 767px) {
-		.auth-card {
-			background-color: var(--auth-mobile-card-bg);
-			border-color: var(--auth-mobile-card-border);
-			-webkit-backdrop-filter: blur(10px);
-			backdrop-filter: blur(10px);
-		}
-	}
-</style>

@@ -28,9 +28,6 @@
 		rgb(255 255 255 / 0.45) 100%
 	);
 	--hero-image-filter: brightness(1.06) contrast(0.96);
-	--auth-mobile-scrim: rgb(245 246 248 / 0.28);
-	--auth-mobile-card-bg: rgb(255 255 255 / 0.84);
-	--auth-mobile-card-border: rgb(255 255 255 / 0.65);
 
 	/* Text */
 	--text-primary: #111827;
@@ -128,9 +125,6 @@
 			rgb(20 23 28 / 0.38) 100%
 		);
 		--hero-image-filter: brightness(0.96) contrast(1.04);
-		--auth-mobile-scrim: rgb(11 13 16 / 0.48);
-		--auth-mobile-card-bg: rgb(24 27 31 / 0.78);
-		--auth-mobile-card-border: rgb(255 255 255 / 0.14);
 
 		--text-primary: #f3f4f6;
 		--text-secondary: #d1d5db;
@@ -220,9 +214,6 @@
 		rgb(20 23 28 / 0.38) 100%
 	);
 	--hero-image-filter: brightness(0.96) contrast(1.04);
-	--auth-mobile-scrim: rgb(11 13 16 / 0.48);
-	--auth-mobile-card-bg: rgb(24 27 31 / 0.78);
-	--auth-mobile-card-border: rgb(255 255 255 / 0.14);
 
 	--text-primary: #f3f4f6;
 	--text-secondary: #d1d5db;
