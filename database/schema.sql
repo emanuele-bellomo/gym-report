@@ -13,25 +13,28 @@ CREATE TYPE tipomicroarea AS ENUM (
 );
 
 CREATE TABLE badge (
-    id bigint GENERATED ALWAYS AS IDENTITY,
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name character varying(30),
     descrizione character varying(100)
 );
 
 CREATE TABLE fasciastorica (
+    id_palestra bigint NOT NULL,
     giornosettimana integer NOT NULL,
-    orainizio time without time zone,
-    affluenzamedia double precision
+    orainizio time without time zone NOT NULL,
+    affluenzamedia double precision,
+    PRIMARY KEY (id_palestra, giornosettimana, orainizio)
 );
 
 CREATE TABLE microarea (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_palestra bigint NOT NULL,
     nome character varying(30),
     tipo tipomicroarea
 );
 
 CREATE TABLE palestra (
-    id bigint GENERATED ALWAYS AS IDENTITY,
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome character varying(30) NOT NULL,
     indirizzo character varying(50) NOT NULL,
     latitudine double precision NOT NULL,
@@ -39,6 +42,7 @@ CREATE TABLE palestra (
 );
 
 CREATE TABLE segnalazione (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_palestra bigint NOT NULL,
     "timestamp" timestamp without time zone,
     affollamento double precision
@@ -96,12 +100,12 @@ CREATE TABLE profilo_utente (
 );
 
 CREATE TABLE valutazionemicroarea (
+    id_segnalazione bigint NOT NULL,
+    id_microarea bigint NOT NULL,
     stato livelloaffollamento,
-    note character varying(100)
+    note character varying(100),
+    PRIMARY KEY (id_segnalazione, id_microarea)
 );
-
-ALTER TABLE palestra
-    ADD CONSTRAINT palestra_pkey PRIMARY KEY (id);
 
 ALTER TABLE microarea
     ADD CONSTRAINT microarea_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id);
