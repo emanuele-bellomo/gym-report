@@ -1,0 +1,34 @@
+<script lang="ts">
+	import { LIVELLO_META_MAP } from '#lib/domain/constants.ts';
+	import type { LivelloAffollamento } from '#lib/types/domain.ts';
+
+	interface Props {
+		indice: number | null;
+		livello: LivelloAffollamento | null;
+	}
+
+	let { indice, livello }: Props = $props();
+
+	const totalSegments = 8;
+	let color = $derived(livello ? LIVELLO_META_MAP[livello].colore : 'var(--crowd-none)');
+	let filled = $derived(
+		indice !== null
+			? Math.min(totalSegments, Math.max(1, Math.ceil((indice / 100) * totalSegments)))
+			: livello
+				? LIVELLO_META_MAP[livello].segmenti
+				: 0
+	);
+</script>
+
+<div class="flex gap-1.5" aria-hidden="true">
+	{#each Array.from({ length: totalSegments }, (_, i) => i) as i (i)}
+		<span class="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-subtle">
+			{#if i < filled}
+				<span
+					class="block h-full origin-left rounded-full motion-safe:animate-[fill-across_.18s_ease-out]"
+					style={`background-color: ${color}`}
+				></span>
+			{/if}
+		</span>
+	{/each}
+</div>

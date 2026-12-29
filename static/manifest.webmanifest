@@ -1,0 +1,22 @@
+{
+	"name": "Gym Report — Affollamento palestre",
+	"short_name": "Gym Report",
+	"description": "Report in tempo reale sull'affollamento, le micro-aree e il microclima delle palestre in Italia.",
+	"start_url": "/",
+	"display": "standalone",
+	"background_color": "#f5f6f8",
+	"theme_color": "#1d4ed8",
+	"lang": "it-IT",
+	"icons": [
+		{
+			"src": "/favicon.svg",
+			"sizes": "any",
+			"type": "image/svg+xml"
+		},
+		{
+			"src": "/favicon.png",
+			"sizes": "192x192",
+			"type": "image/png"
+		}
+	]
+}
