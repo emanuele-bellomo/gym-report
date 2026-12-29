@@ -449,9 +449,9 @@
 					<fieldset
 						bind:this={crowdSection}
 						aria-describedby={crowdError ? 'crowd-error' : undefined}
-						class="px-5 pb-5 pt-3 sm:px-6 sm:pb-6 sm:pt-3"
+						class="px-5 pt-3 pb-5 sm:px-6 sm:pt-3 sm:pb-6"
 					>
-						<legend class="pt-5 sm:pt-6 text-base font-bold text-ink">
+						<legend class="pt-5 text-base font-bold text-ink sm:pt-6">
 							1. Affollamento complessivo
 							<span class="font-medium text-ink-muted">(obbligatorio)</span>
 						</legend>

@@ -1,61 +1,61 @@
 {
-  "skills": {
-    "better-auth-best-practices": {
-      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
-      "computedHash": "2773c3687f2cf96d659049ebf2d8c86058a33541b09360712df0dc6b1404c403",
-      "skillPath": "better-auth/best-practices/SKILL.md",
-      "source": "better-auth/skills",
-      "sourceType": "github"
-    },
-    "create-auth": {
-      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
-      "computedHash": "6f68253a5ab812aa8c9b70c57609aca763093a594e3b07163142e0fa7d64904a",
-      "skillPath": "better-auth/create-auth/SKILL.md",
-      "source": "better-auth/skills",
-      "sourceType": "github"
-    },
-    "drizzle-orm": {
-      "commit": "85e3a3919d9e0ec7f7302a5143ec4b3e66f5f6ad",
-      "computedHash": "50f4d2a07a97653c042958e8131e59f1d6b9437879d2096162dfbf71ffbd1405",
-      "skillPath": "skills/drizzle-orm/SKILL.md",
-      "source": "oakoss/agent-skills",
-      "sourceType": "github"
-    },
-    "postgres-best-practices": {
-      "commit": "63c9c429b5363ab9328bf881b37012fa6ca833b1",
-      "computedHash": "e2c8365ab52b11d281681d53b085f35fc51267e98b9a2853e13e2262f67fc6b9",
-      "skillPath": "skills/postgres-best-practices/SKILL.md",
-      "source": "neondatabase/postgres-skills",
-      "sourceType": "github"
-    },
-    "svelte-code-writer": {
-      "commit": "0b1b4fca5d3000b15ca0c05ae6528b419f3f108b",
-      "computedHash": "8eccb2e23091d482aeaca1c95db6c5aa34d055ac2d0c9797efbbecbe5a8e4fd0",
-      "skillPath": "tools/skills/svelte-code-writer/SKILL.md",
-      "source": "sveltejs/ai-tools",
-      "sourceType": "github"
-    },
-    "svelte-core-bestpractices": {
-      "commit": "0b1b4fca5d3000b15ca0c05ae6528b419f3f108b",
-      "computedHash": "32070b91f54f92dba3f6e1739d82bf944c14e7a4a75cfe609a59bf1117c34338",
-      "skillPath": "tools/skills/svelte-core-bestpractices/SKILL.md",
-      "source": "sveltejs/ai-tools",
-      "sourceType": "github"
-    },
-    "vite-devtools-svelte-perf-audit": {
-      "computedHash": "df10819609e857279465ed6465a42090ab8ea39a905177edd54a07ef8984f7da",
-      "skillPath": "skills/vite-devtools-svelte-perf-audit/SKILL.md",
-      "source": "@sveltejs/vite-devtools-svelte",
-      "sourceType": "node_modules",
-      "version": "0.11.1"
-    },
-    "vite-devtools-svelte-perf-fix": {
-      "computedHash": "8ce3f24d469e31eeeb465f57fdcc49dfb695ae3fb9859fc6c12524f2a15ee533",
-      "skillPath": "skills/vite-devtools-svelte-perf-fix/SKILL.md",
-      "source": "@sveltejs/vite-devtools-svelte",
-      "sourceType": "node_modules",
-      "version": "0.11.1"
-    }
-  },
-  "version": 2
+	"skills": {
+		"better-auth-best-practices": {
+			"commit": "20c9e88a5c007461a703f1c213572b073196113e",
+			"computedHash": "2773c3687f2cf96d659049ebf2d8c86058a33541b09360712df0dc6b1404c403",
+			"skillPath": "better-auth/best-practices/SKILL.md",
+			"source": "better-auth/skills",
+			"sourceType": "github"
+		},
+		"create-auth": {
+			"commit": "20c9e88a5c007461a703f1c213572b073196113e",
+			"computedHash": "6f68253a5ab812aa8c9b70c57609aca763093a594e3b07163142e0fa7d64904a",
+			"skillPath": "better-auth/create-auth/SKILL.md",
+			"source": "better-auth/skills",
+			"sourceType": "github"
+		},
+		"drizzle-orm": {
+			"commit": "85e3a3919d9e0ec7f7302a5143ec4b3e66f5f6ad",
+			"computedHash": "50f4d2a07a97653c042958e8131e59f1d6b9437879d2096162dfbf71ffbd1405",
+			"skillPath": "skills/drizzle-orm/SKILL.md",
+			"source": "oakoss/agent-skills",
+			"sourceType": "github"
+		},
+		"postgres-best-practices": {
+			"commit": "63c9c429b5363ab9328bf881b37012fa6ca833b1",
+			"computedHash": "e2c8365ab52b11d281681d53b085f35fc51267e98b9a2853e13e2262f67fc6b9",
+			"skillPath": "skills/postgres-best-practices/SKILL.md",
+			"source": "neondatabase/postgres-skills",
+			"sourceType": "github"
+		},
+		"svelte-code-writer": {
+			"commit": "0b1b4fca5d3000b15ca0c05ae6528b419f3f108b",
+			"computedHash": "8eccb2e23091d482aeaca1c95db6c5aa34d055ac2d0c9797efbbecbe5a8e4fd0",
+			"skillPath": "tools/skills/svelte-code-writer/SKILL.md",
+			"source": "sveltejs/ai-tools",
+			"sourceType": "github"
+		},
+		"svelte-core-bestpractices": {
+			"commit": "0b1b4fca5d3000b15ca0c05ae6528b419f3f108b",
+			"computedHash": "32070b91f54f92dba3f6e1739d82bf944c14e7a4a75cfe609a59bf1117c34338",
+			"skillPath": "tools/skills/svelte-core-bestpractices/SKILL.md",
+			"source": "sveltejs/ai-tools",
+			"sourceType": "github"
+		},
+		"vite-devtools-svelte-perf-audit": {
+			"computedHash": "df10819609e857279465ed6465a42090ab8ea39a905177edd54a07ef8984f7da",
+			"skillPath": "skills/vite-devtools-svelte-perf-audit/SKILL.md",
+			"source": "@sveltejs/vite-devtools-svelte",
+			"sourceType": "node_modules",
+			"version": "0.11.1"
+		},
+		"vite-devtools-svelte-perf-fix": {
+			"computedHash": "8ce3f24d469e31eeeb465f57fdcc49dfb695ae3fb9859fc6c12524f2a15ee533",
+			"skillPath": "skills/vite-devtools-svelte-perf-fix/SKILL.md",
+			"source": "@sveltejs/vite-devtools-svelte",
+			"sourceType": "node_modules",
+			"version": "0.11.1"
+		}
+	},
+	"version": 2
 }
