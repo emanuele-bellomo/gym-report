@@ -14,29 +14,30 @@ CREATE TYPE tipomicroarea AS ENUM (
 
 CREATE TABLE badge (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name character varying(30),
-    descrizione character varying(100)
+    name text,
+    descrizione text
 );
 
 CREATE TABLE fasciastorica (
     id_palestra bigint NOT NULL,
     giornosettimana integer NOT NULL,
-    orainizio time without time zone NOT NULL,
+    orainizio smallint NOT NULL CHECK (orainizio BETWEEN 0 AND 23),
     affluenzamedia double precision,
+    campioni integer NOT NULL DEFAULT 0 CHECK (campioni >= 0),
     PRIMARY KEY (id_palestra, giornosettimana, orainizio)
 );
 
 CREATE TABLE microarea (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_palestra bigint NOT NULL,
-    nome character varying(30),
+    nome text,
     tipo tipomicroarea
 );
 
 CREATE TABLE palestra (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    nome character varying(30) NOT NULL,
-    indirizzo character varying(50) NOT NULL,
+    nome text NOT NULL,
+    indirizzo text NOT NULL,
     latitudine double precision NOT NULL,
     longitudine double precision NOT NULL
 );
@@ -45,7 +46,7 @@ CREATE TABLE segnalazione (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_palestra bigint NOT NULL,
     id_utente text NOT NULL,
-    "timestamp" timestamp without time zone,
+    created_at timestamptz NOT NULL DEFAULT now(),
     affollamento double precision
 );
 
@@ -104,24 +105,24 @@ CREATE TABLE valutazionemicroarea (
     id_segnalazione bigint NOT NULL,
     id_microarea bigint NOT NULL,
     stato livelloaffollamento,
-    note character varying(100),
+    note text,
     PRIMARY KEY (id_segnalazione, id_microarea)
 );
 
 ALTER TABLE fasciastorica
-    ADD CONSTRAINT fasciastorica_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id);
+    ADD CONSTRAINT fasciastorica_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id) ON DELETE CASCADE;
 
 ALTER TABLE microarea
-    ADD CONSTRAINT microarea_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id);
+    ADD CONSTRAINT microarea_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id) ON DELETE CASCADE;
 
 ALTER TABLE segnalazione
-    ADD CONSTRAINT segnalazione_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id);
+    ADD CONSTRAINT segnalazione_id_palestra_fkey FOREIGN KEY (id_palestra) REFERENCES palestra(id) ON DELETE CASCADE;
 
 ALTER TABLE segnalazione
-    ADD CONSTRAINT segnalazione_id_utente_fkey FOREIGN KEY (id_utente) REFERENCES profilo_utente(user_id);
+    ADD CONSTRAINT segnalazione_id_utente_fkey FOREIGN KEY (id_utente) REFERENCES profilo_utente(user_id) ON DELETE CASCADE;
 
 ALTER TABLE valutazionemicroarea
-    ADD CONSTRAINT valutazionemicroarea_id_segnalazione_fkey FOREIGN KEY (id_segnalazione) REFERENCES segnalazione(id);
+    ADD CONSTRAINT valutazionemicroarea_id_segnalazione_fkey FOREIGN KEY (id_segnalazione) REFERENCES segnalazione(id) ON DELETE CASCADE;
 
 ALTER TABLE valutazionemicroarea
-    ADD CONSTRAINT valutazionemicroarea_id_microarea_fkey FOREIGN KEY (id_microarea) REFERENCES microarea(id);
+    ADD CONSTRAINT valutazionemicroarea_id_microarea_fkey FOREIGN KEY (id_microarea) REFERENCES microarea(id) ON DELETE CASCADE;
