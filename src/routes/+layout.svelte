@@ -25,6 +25,12 @@
 			label: 'Palestre'
 		},
 		{
+			href: resolve('/mappa'),
+			match: (p) => p.startsWith('/mappa'),
+			icon: 'map',
+			label: 'Mappa'
+		},
+		{
 			href: resolve('/progressi'),
 			match: (p) => p.startsWith('/progressi'),
 			icon: 'level',
@@ -85,7 +91,7 @@
 					<Brand />
 				</a>
 
-				<!-- Desktop navigation (room for future Mappa tab) -->
+				<!-- Desktop navigation -->
 				<nav aria-label="Navigazione principale" class="hidden items-center gap-1 md:flex">
 					{#each desktopNavItems as item (item.href)}
 						{@const active = item.match(pathname)}
@@ -152,7 +158,7 @@
 		<!-- Mobile bottom navigation -->
 		<nav
 			aria-label="Navigazione inferiore"
-			class="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-border bg-header px-2 pt-1 pb-[max(.35rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
+			class="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-border bg-header px-2 pt-1 pb-[max(.35rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
 		>
 			{#each navItems as item (item.href)}
 				{@const active = item.match(pathname)}

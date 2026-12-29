@@ -2,6 +2,7 @@
 	export type IconName =
 		| 'pulse'
 		| 'compass'
+		| 'map'
 		| 'history'
 		| 'user'
 		| 'pin'
@@ -51,6 +52,7 @@
 	const paths: Record<Exclude<IconName, 'dumbbell' | 'starFilled'>, string> = {
 		pulse: 'M2 12h5l3-7 4 14 3-7h5',
 		compass: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm4-14-2 6-6 2 2-6 6-2Z',
+		map: 'M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Zm6-2.5v13.5m6-11v13.5',
 		history: 'M3 12a9 9 0 1 1 2.5 6.2M3 4v8h8m1-5v5l3 2',
 		user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
 		pin: 'M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z',
