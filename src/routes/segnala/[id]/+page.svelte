@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import AuthGate from '#lib/components/AuthGate.svelte';
@@ -28,7 +28,6 @@
 		EsitoSegnalazione,
 		LivelloAffollamento,
 		ParametriMicroclima,
-		TipoMicroArea,
 		ValutazioneMicroArea
 	} from '#lib/types/domain.ts';
 	import type { PageProps } from './$types';
@@ -40,12 +39,7 @@
 	let utente = $derived(data.utente);
 
 	let affollamento = $state<number | null>(null);
-	let microAreaStati = $state<Record<TipoMicroArea, LivelloAffollamento | ''>>({
-		SALA_PESI: '',
-		AREA_CARDIO: '',
-		SALE_CORSI: '',
-		SPOGLIATOI: ''
-	});
+	let microAreaStati = $state<Record<string, LivelloAffollamento | ''>>({});
 	let clima = $state<{ aerazione: 0 | 1 | 2 | 3; igiene: 0 | 1 | 2 | 3; rumore: 0 | 1 | 2 | 3 }>({
 		aerazione: 0,
 		igiene: 0,
@@ -87,38 +81,85 @@
 		}
 	});
 
-	$effect(() => {
-		if (!palestraId || loadedDraftFor === palestraId) return;
-		loadedDraftFor = palestraId;
+	function creaMicroAreaStatiVuoti(): Record<string, LivelloAffollamento | ''> {
+		return Object.fromEntries((palestra?.microAree ?? []).map((area) => [area.id, '']));
+	}
+
+	function resetStatoFormPerPalestra() {
 		cooldownOverrideUntil = null;
-		const bozza = appStore.leggiBozzaSegnalazione(palestraId);
-		if (bozza) {
-			const hasContent =
-				bozza.affollamento !== null ||
-				Object.values(bozza.microAreaStati).some(Boolean) ||
-				bozza.clima.aerazione > 0 ||
-				bozza.clima.igiene > 0 ||
-				bozza.clima.rumore > 0 ||
-				bozza.note.trim().length > 0;
-			affollamento = bozza.affollamento;
-			microAreaStati = { ...bozza.microAreaStati };
-			clima = { ...bozza.clima };
-			note = bozza.note;
-			bozzaRipristinata = hasContent;
-			if (
-				Object.values(bozza.microAreaStati).some(Boolean) ||
-				bozza.clima.aerazione > 0 ||
-				bozza.clima.igiene > 0 ||
-				bozza.clima.rumore > 0 ||
-				bozza.note.trim().length > 0
-			) {
-				dettagliAperti = true;
+		affollamento = null;
+		microAreaStati = creaMicroAreaStatiVuoti();
+		clima = { aerazione: 0, igiene: 0, rumore: 0 };
+		note = '';
+		rimuoviFoto();
+		fotoPending = false;
+		dettagliAperti = false;
+		affinaAperto = false;
+		bozzaRipristinata = false;
+		gpsStatus = 'idle';
+		gpsMessage = '';
+		gpsCoord = null;
+		gpsDistanza = null;
+		crowdError = '';
+		gpsError = '';
+		fotoError = '';
+		formError = '';
+	}
+
+	$effect(() => {
+		const id = palestraId;
+		if (!id) return;
+		untrack(() => {
+			if (loadedDraftFor === id) return;
+			loadedDraftFor = id;
+			resetStatoFormPerPalestra();
+			const bozza = appStore.leggiBozzaSegnalazione(id);
+			if (bozza) {
+				const statiRipristinati: Record<string, LivelloAffollamento | ''> = Object.fromEntries(
+					(palestra?.microAree ?? []).map((area) => [
+						area.id,
+						bozza.microAreaStati[area.id] ?? bozza.microAreaStati[area.tipo] ?? ''
+					])
+				);
+				const hasMicroAree = Object.values(statiRipristinati).some(Boolean);
+				const hasContent =
+					bozza.affollamento !== null ||
+					hasMicroAree ||
+					bozza.clima.aerazione > 0 ||
+					bozza.clima.igiene > 0 ||
+					bozza.clima.rumore > 0 ||
+					bozza.note.trim().length > 0;
+				affollamento = bozza.affollamento;
+				microAreaStati = statiRipristinati;
+				clima = { ...bozza.clima };
+				note = bozza.note;
+				bozzaRipristinata = hasContent;
+				if (
+					hasMicroAree ||
+					bozza.clima.aerazione > 0 ||
+					bozza.clima.igiene > 0 ||
+					bozza.clima.rumore > 0 ||
+					bozza.note.trim().length > 0
+				) {
+					dettagliAperti = true;
+				}
 			}
-		}
+		});
 	});
 
 	$effect(() => {
 		if (!palestraId || loadedDraftFor !== palestraId) return;
+		const hasContent =
+			affollamento !== null ||
+			Object.values(microAreaStati).some(Boolean) ||
+			clima.aerazione > 0 ||
+			clima.igiene > 0 ||
+			clima.rumore > 0 ||
+			note.trim().length > 0;
+		if (!hasContent) {
+			appStore.cancellaBozzaSegnalazione(palestraId);
+			return;
+		}
 		appStore.salvaBozzaSegnalazione(palestraId, {
 			affollamento,
 			microAreaStati: { ...microAreaStati },
@@ -127,10 +168,11 @@
 		});
 	});
 
+	let oraMs = $derived(appStore.oraCorrente(data.timestamp));
 	let cooldownUntil = $derived(
 		cooldownOverrideUntil ?? data.cooldown?.prossimoInvioDisponibileIl ?? null
 	);
-	let cooldownMs = $derived(cooldownUntil ? Math.max(0, cooldownUntil - appStore.oraMs) : 0);
+	let cooldownMs = $derived(cooldownUntil ? Math.max(0, cooldownUntil - oraMs) : 0);
 	let livelloSelezionato = $derived(affollamento !== null ? mappaLivello(affollamento) : null);
 	let motivoNota = $derived(motivoModerazioneNote(note));
 	let noteNonConsentite = $derived(Boolean(motivoNota));
@@ -139,7 +181,7 @@
 	let valutazioniMicroAree = $derived.by<ValutazioneMicroArea[]>(() => {
 		if (!palestra) return [];
 		return palestra.microAree.flatMap((area) => {
-			const stato = microAreaStati[area.tipo];
+			const stato = microAreaStati[area.id];
 			return stato ? [{ microAreaId: area.id, tipo: area.tipo, stato }] : [];
 		});
 	});
@@ -180,7 +222,7 @@
 	function azzeraBozza() {
 		affollamento = null;
 		affinaAperto = false;
-		microAreaStati = { SALA_PESI: '', AREA_CARDIO: '', SALE_CORSI: '', SPOGLIATOI: '' };
+		microAreaStati = creaMicroAreaStatiVuoti();
 		clima = { aerazione: 0, igiene: 0, rumore: 0 };
 		note = '';
 		rimuoviFoto();
@@ -200,6 +242,9 @@
 
 	async function verificaPosizioneReale() {
 		if (!palestra) return;
+		const targetPalestraId = palestra.id;
+		const targetLat = palestra.latitudine;
+		const targetLon = palestra.longitudine;
 		gpsStatus = 'checking';
 		gpsMessage = 'Acquisizione coordinate GPS in corso…';
 		gpsCoord = null;
@@ -208,6 +253,7 @@
 		formError = '';
 
 		const esito = await richiediCoordinateGPS();
+		if (palestraId !== targetPalestraId) return;
 		if (!esito.ok || !esito.coordinate) {
 			gpsStatus = 'error';
 			gpsMessage = esito.errore ?? 'GPS non disponibile. Puoi comunque consultare i dati.';
@@ -221,8 +267,8 @@
 		}
 
 		const geo = verificaProssimita(esito.coordinate.latitudine, esito.coordinate.longitudine, {
-			latitudine: palestra.latitudine,
-			longitudine: palestra.longitudine
+			latitudine: targetLat,
+			longitudine: targetLon
 		});
 		gpsDistanza = Math.round(geo.distanzaMetri);
 
@@ -254,8 +300,15 @@
 
 		if (!file) return;
 
+		const targetPalestraId = palestraId;
 		fotoPending = true;
 		const esito = await comprimiImmagineClient(file);
+		if (palestraId !== targetPalestraId) {
+			if (esito.ok) {
+				URL.revokeObjectURL(esito.previewUrl);
+			}
+			return;
+		}
 		fotoPending = false;
 
 		if (!esito.ok) {
@@ -369,7 +422,8 @@
 					esito?.messaggio ?? 'Impossibile inviare la segnalazione in questo momento.';
 
 				if (esito?.codiceErrore === 'RATE_LIMIT' && esito.cooldownResiduoMs) {
-					cooldownOverrideUntil = Date.now() + esito.cooldownResiduoMs;
+					appStore.aggiornaOrologio();
+					cooldownOverrideUntil = appStore.oraMs + esito.cooldownResiduoMs;
 				} else if (esito?.codiceErrore === 'FUORI_RAGGIO') {
 					gpsStatus = 'error';
 					gpsDistanza = esito.distanzaMetri ?? gpsDistanza;
@@ -383,6 +437,8 @@
 				formError = messaggio;
 				return;
 			}
+
+			appStore.aggiornaOrologio(esito.segnalazione?.timestamp);
 
 			if (esito.utente) {
 				appStore.sincronizzaUtente(esito.utente);
@@ -715,7 +771,10 @@
 									<label class="grid gap-1.5 text-sm font-semibold text-ink">
 										{area.nome}
 										<select
-											bind:value={microAreaStati[area.tipo]}
+											value={microAreaStati[area.id] ?? ''}
+											onchange={(e) => {
+												microAreaStati[area.id] = e.currentTarget.value as LivelloAffollamento | '';
+											}}
 											class="min-h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 text-sm text-ink"
 										>
 											<option value="">Non indicato</option>

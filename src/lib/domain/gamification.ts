@@ -5,7 +5,7 @@ import {
 	XP_BASE,
 	XP_PER_LIVELLO
 } from './constants.ts';
-import { italySlot } from './affollamento.ts';
+import { calcolaIndiceAggregato, italySlot } from './affollamento.ts';
 import type {
 	Badge,
 	ParametriMicroclima,
@@ -68,6 +68,33 @@ export function calcolaNuovoTrustScore(
 	const accuratezza = 1 - Math.min(100, Math.abs(cUtente - cAgg)) / 100;
 	const prossimo = alfa * sPrecedente + (1 - alfa) * accuratezza;
 	return Number(Math.min(1, Math.max(0.1, prossimo)).toFixed(3));
+}
+
+/**
+ * Aggiorna il Trust Score con peer cross-validation (RF-20) escludendo le segnalazioni
+ * dell'utente stesso per evitare self-bias. Se non esistono segnalazioni attive di altri
+ * utenti nella finestra TTL, il Trust Score resta invariato.
+ */
+export function calcolaTrustScorePeer(
+	sPrecedente: number,
+	cUtente: number,
+	utenteId: string,
+	segnalazioniAttive: readonly Pick<
+		Segnalazione,
+		'utenteId' | 'timestamp' | 'ttlMinuti' | 'utenteTrustScore' | 'affollamento'
+	>[],
+	oraMs: number,
+	alfa = ALFA_INERZIA
+): { nuovoTrustScore: number; cAggPeer: number | null } {
+	const segnalazioniPeer = segnalazioniAttive.filter((s) => s.utenteId !== utenteId);
+	const cAggPeer = calcolaIndiceAggregato(segnalazioniPeer, oraMs);
+	if (cAggPeer === null) {
+		return { nuovoTrustScore: sPrecedente, cAggPeer: null };
+	}
+	return {
+		nuovoTrustScore: calcolaNuovoTrustScore(sPrecedente, cUtente, cAggPeer, alfa),
+		cAggPeer
+	};
 }
 
 export function calcolaLivello(puntiXP: number): number {
@@ -181,22 +208,30 @@ export function contaSegnalazioniSettimana(
 	).length;
 }
 
+/** Valuta i badge sbloccabili in semantica AND (coerente con `selezionaNuoviBadgeDaCatalogo`). */
 export function valutaBadgeSbloccabili(
 	utente: Pick<UtenteRegistrato, 'puntiXP' | 'streakSettimanale' | 'badgeIds'>,
-	totaleSegnalazioni: number
+	totaleSegnalazioni: number,
+	catalogo: readonly Badge[] = BADGE_DISPONIBILI
 ): Badge[] {
-	return BADGE_DISPONIBILI.filter((badge) => {
+	return catalogo.filter((badge) => {
 		if (utente.badgeIds.includes(badge.id)) return false;
-		if (badge.sogliaSegnalazioni !== undefined && totaleSegnalazioni >= badge.sogliaSegnalazioni) {
-			return true;
+
+		const haAlmenoUnaSoglia =
+			badge.sogliaXP !== undefined ||
+			badge.sogliaStreak !== undefined ||
+			badge.sogliaSegnalazioni !== undefined;
+		if (!haAlmenoUnaSoglia) return false;
+
+		if (badge.sogliaXP !== undefined && utente.puntiXP < badge.sogliaXP) return false;
+		if (badge.sogliaStreak !== undefined && utente.streakSettimanale < badge.sogliaStreak) {
+			return false;
 		}
-		if (badge.sogliaXP !== undefined && utente.puntiXP >= badge.sogliaXP) {
-			return true;
+		if (badge.sogliaSegnalazioni !== undefined && totaleSegnalazioni < badge.sogliaSegnalazioni) {
+			return false;
 		}
-		if (badge.sogliaStreak !== undefined && utente.streakSettimanale >= badge.sogliaStreak) {
-			return true;
-		}
-		return false;
+
+		return true;
 	});
 }
 

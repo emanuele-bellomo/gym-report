@@ -8,7 +8,11 @@
 	import Badge from '#lib/components/ui/badge/Badge.svelte';
 	import Button from '#lib/components/ui/button/Button.svelte';
 	import Card from '#lib/components/ui/card/Card.svelte';
-	import { isSegnalazioneValida, mappaLivello } from '#lib/domain/affollamento.ts';
+	import {
+		calcolaStatoPalestra,
+		isSegnalazioneValida,
+		mappaLivello
+	} from '#lib/domain/affollamento.ts';
 	import {
 		CAMPI_MICROCLIMA,
 		EMIVITA_MINUTI,
@@ -23,9 +27,15 @@
 
 	let { data }: PageProps = $props();
 
+	let oraMs = $derived(appStore.oraCorrente(data.timestamp));
 	let palestra = $derived(data.dettaglio?.palestra ?? null);
-	let stato = $derived(data.dettaglio?.stato ?? null);
 	let storicoSegnalazioni = $derived(data.dettaglio?.segnalazioniRecenti ?? []);
+	let segnalazioniPerStato = $derived(
+		data.dettaglio?.segnalazioniAttive ?? data.dettaglio?.segnalazioniRecenti ?? []
+	);
+	let stato = $derived(
+		palestra ? calcolaStatoPalestra(palestra, segnalazioniPerStato, oraMs) : null
+	);
 	let storicoFasce = $derived(data.dettaglio?.storico ?? []);
 	let preferita = $derived(palestra ? appStore.isPreferita(palestra.id) : false);
 	let appenaInviata = $derived(page.url.searchParams.get('inviata') === '1');
@@ -38,6 +48,13 @@
 	const nomeMicroAreaMap = Object.fromEntries(
 		MICRO_AREE_DEFAULT.map((m) => [m.tipo, m.nome])
 	) as Record<TipoMicroArea, string>;
+
+	let nomeMicroAreaByIdMap = $derived(
+		Object.fromEntries((palestra?.microAree ?? []).map((m) => [m.id, m.nome])) as Record<
+			string,
+			string
+		>
+	);
 
 	function iconaMicroArea(tipo: TipoMicroArea): IconName {
 		if (tipo === 'AREA_CARDIO') return 'pulse';
@@ -136,7 +153,7 @@
 					<CrowdBars indice={stato.indiceAggregato} livello={stato.livelloAttuale} />
 				</div>
 				<p class="mt-3 text-xs leading-5 text-ink-muted tabular-nums sm:text-sm">
-					{formatTempoTrascorso(stato.ultimoAggiornamento, appStore.oraMs)} ·
+					{formatTempoTrascorso(stato.ultimoAggiornamento, oraMs)} ·
 					{stato.segnalazioniValideCount}
 					{stato.segnalazioniValideCount === 1 ? 'segnalazione attiva' : 'segnalazioni attive'} · Report
 					verificato · Validità {TTL_SEGNALAZIONE_MINUTI} min
@@ -221,7 +238,7 @@
 			</Card>
 		</div>
 
-		<CrowdTrendChart oraMs={appStore.oraMs} storico={storicoFasce} />
+		<CrowdTrendChart {oraMs} storico={storicoFasce} />
 
 		<Card class="mt-4 p-5 sm:p-6">
 			<h2 class="text-lg font-bold tracking-[-0.015em] text-ink">Segnalazioni recenti</h2>
@@ -231,7 +248,7 @@
 			{#if storicoSegnalazioni.length > 0}
 				<ul class="mt-3 divide-y divide-border-subtle">
 					{#each storicoSegnalazioni as s (s.id)}
-						{@const attiva = isSegnalazioneValida(s, appStore.oraMs)}
+						{@const attiva = isSegnalazioneValida(s, oraMs)}
 						<li class="py-3.5">
 							<div class="flex flex-wrap items-start justify-between gap-2">
 								<div>
@@ -249,7 +266,9 @@
 								<div class="mt-2 flex flex-wrap gap-1.5">
 									{#each s.microAree as ma (ma.microAreaId)}
 										<Badge variant="outline">
-											{nomeMicroAreaMap[ma.tipo]}: {LIVELLO_META_MAP[ma.stato].label}
+											{nomeMicroAreaByIdMap[ma.microAreaId] ?? nomeMicroAreaMap[ma.tipo]}: {LIVELLO_META_MAP[
+												ma.stato
+											].label}
 										</Badge>
 									{/each}
 									{#if s.clima}

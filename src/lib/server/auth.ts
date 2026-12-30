@@ -4,14 +4,31 @@ import { betterAuth } from 'better-auth/minimal';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { TRUST_SCORE_INIZIALE } from '#lib/domain/constants.ts';
 import { db } from '#lib/server/db/index.ts';
 import * as schema from '#lib/server/db/schema.ts';
+import { ricalcolaCachePalestre } from '#lib/server/services/cleanup.ts';
 import { eliminaFotoSegnalazioni } from '#lib/server/services/storage.ts';
 
 const baseURL = ORIGIN ?? 'http://localhost:5173';
 const USERNAME_REGEX = /^[\p{L}\p{N}_.-]{3,30}$/u;
+const pendingDeletedUserGyms = new Map<string, number[]>();
+
+/** Estrae il codice errore PostgreSQL (es. '23505') risalendo eventuali wrapper Drizzle (`err.cause`). */
+export function estraiCodiceErrorePostgres(err: unknown): string | undefined {
+	let current: unknown = err;
+	const visited = new Set<unknown>();
+	for (let depth = 0; depth < 5 && typeof current === 'object' && current !== null; depth += 1) {
+		if (visited.has(current)) break;
+		visited.add(current);
+		if ('code' in current && typeof (current as { code?: unknown }).code === 'string') {
+			return (current as { code: string }).code;
+		}
+		current = 'cause' in current ? (current as { cause?: unknown }).cause : undefined;
+	}
+	return undefined;
+}
 
 // I fallback servono solo a non bloccare vite build finché .env non è configurato:
 // in `hooks.server.ts` Better Auth resta disattivato senza DATABASE_URL e BETTER_AUTH_SECRET.
@@ -32,19 +49,33 @@ export const auth = betterAuth({
 		deleteUser: {
 			enabled: true,
 			beforeDelete: async (deletedUser) => {
-				// SD-05: elimina anche le foto allegate alle segnalazioni dell'utente su Supabase Storage
-				const fotoRows = await db
-					.select({ fotoUrl: schema.segnalazione.fotoUrl })
+				// SD-05: memorizza le palestre impattate (per riallineare la cache in afterDelete)
+				// ed elimina le foto allegate alle segnalazioni dell'utente su Supabase Storage
+				const userReports = await db
+					.select({
+						idPalestra: schema.segnalazione.idPalestra,
+						fotoUrl: schema.segnalazione.fotoUrl
+					})
 					.from(schema.segnalazione)
-					.where(
-						and(
-							eq(schema.segnalazione.idUtente, deletedUser.id),
-							isNotNull(schema.segnalazione.fotoUrl)
-						)
-					);
+					.where(eq(schema.segnalazione.idUtente, deletedUser.id));
 
-				if (fotoRows.length > 0) {
-					await eliminaFotoSegnalazioni(fotoRows.map((r) => r.fotoUrl));
+				const affectedPalestraIds = Array.from(new Set(userReports.map((r) => r.idPalestra)));
+				if (affectedPalestraIds.length > 0) {
+					pendingDeletedUserGyms.set(deletedUser.id, affectedPalestraIds);
+				}
+
+				const fotoUrls = userReports
+					.map((r) => r.fotoUrl)
+					.filter((url): url is string => Boolean(url));
+				if (fotoUrls.length > 0) {
+					await eliminaFotoSegnalazioni(fotoUrls);
+				}
+			},
+			afterDelete: async (deletedUser) => {
+				const affectedPalestraIds = pendingDeletedUserGyms.get(deletedUser.id) ?? [];
+				pendingDeletedUserGyms.delete(deletedUser.id);
+				if (affectedPalestraIds.length > 0) {
+					await ricalcolaCachePalestre(affectedPalestraIds);
 				}
 			}
 		}
@@ -98,11 +129,7 @@ export const auth = betterAuth({
 					} catch (err) {
 						// Rollback dell'utente appena creato se fallisce la creazione del profilo
 						await db.delete(schema.user).where(eq(schema.user.id, createdUser.id));
-						const pgCode =
-							typeof err === 'object' && err !== null && 'code' in err
-								? (err as { code?: unknown }).code
-								: undefined;
-						if (pgCode === '23505') {
+						if (estraiCodiceErrorePostgres(err) === '23505') {
 							throw new APIError('CONFLICT', {
 								message: 'Questo username è già in uso.'
 							});

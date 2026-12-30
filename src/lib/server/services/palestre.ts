@@ -42,6 +42,7 @@ export interface CercaPalestreOpzioni {
 export interface DettaglioPalestraServer {
 	palestra: Palestra;
 	stato: StatoPalestraLive;
+	segnalazioniAttive: Segnalazione[];
 	segnalazioniRecenti: Segnalazione[];
 	storico: FasciaStorica[];
 }
@@ -356,47 +357,123 @@ export async function cercaPalestreServer(
 	return risultati;
 }
 
+const LIMITE_SEGNALAZIONI_RECENTI_UI = 30;
+
+/**
+ * Unisce le segnalazioni attive (senza limite di riga, per calcolare C_agg(t) coerente con Home/Mappa)
+ * e le ultime segnalazioni recenti (per la lista UI troncata a `limiteRecenti`).
+ */
+export function separaSegnalazioniDettaglio<T extends { id: number; createdAt: Date }>(
+	attiveRows: readonly T[],
+	recentiRows: readonly T[],
+	limiteRecenti = LIMITE_SEGNALAZIONI_RECENTI_UI
+): { tutteUniche: T[]; recentiIds: number[] } {
+	const byId = new Map<number, T>();
+	for (const row of attiveRows) {
+		byId.set(row.id, row);
+	}
+	for (const row of recentiRows) {
+		if (!byId.has(row.id)) {
+			byId.set(row.id, row);
+		}
+	}
+
+	const ordinate = Array.from(byId.values()).sort(
+		(a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id
+	);
+
+	return {
+		tutteUniche: ordinate,
+		recentiIds: ordinate.slice(0, limiteRecenti).map((r) => r.id)
+	};
+}
+
+/**
+ * Carica solo anagrafica e micro-aree di una palestra (leggero, senza segnalazioni o storico,
+ * usato dalla route `/segnala/[id]`).
+ */
+export async function ottieniPalestraConMicroAreeServer(
+	palestraId: number
+): Promise<Palestra | null> {
+	const [row] = await db.select().from(palestra).where(eq(palestra.id, palestraId)).limit(1);
+	if (!row) return null;
+
+	const microAreeRows = await db
+		.select()
+		.from(microArea)
+		.where(eq(microArea.idPalestra, palestraId));
+	const microAreeByPalestra = mappaMicroAree(microAreeRows);
+	return mappaPalestraRow(row, microAreeByPalestra.get(palestraId) ?? []);
+}
+
 /**
  * Dettaglio completo singola palestra: anagrafica, micro-aree, calcolo live C_agg(t),
  * segnalazioni recenti e fasce storiche settimanali (SD-03).
  */
 export async function ottieniDettaglioPalestraServer(
 	palestraId: number,
-	oraMs = Date.now()
+	oraMs?: number
 ): Promise<DettaglioPalestraServer | null> {
 	const [row] = await db.select().from(palestra).where(eq(palestra.id, palestraId)).limit(1);
 	if (!row) return null;
 
-	const [microAreeRows, segnalazioniRows, fasceRows] = await Promise.all([
-		db.select().from(microArea).where(eq(microArea.idPalestra, palestraId)),
-		db
-			.select()
-			.from(segnalazione)
-			.where(eq(segnalazione.idPalestra, palestraId))
-			.orderBy(desc(segnalazione.createdAt))
-			.limit(30),
-		db
-			.select({
-				giornoSettimana: fasciaStorica.giornoSettimana,
-				oraInizio: fasciaStorica.oraInizio,
-				affluenzaMedia: fasciaStorica.affluenzaMedia,
-				campioni: fasciaStorica.campioni
-			})
-			.from(fasciaStorica)
-			.where(eq(fasciaStorica.idPalestra, palestraId))
-	]);
+	const queryNowMs = oraMs ?? Date.now();
+	const cutoffDate = new Date(queryNowMs - TTL_SEGNALAZIONE_MS);
 
+	const [microAreeRows, segnalazioniAttiveRows, segnalazioniRecentiRows, fasceRows] =
+		await Promise.all([
+			db.select().from(microArea).where(eq(microArea.idPalestra, palestraId)),
+			db
+				.select()
+				.from(segnalazione)
+				.where(
+					and(eq(segnalazione.idPalestra, palestraId), gte(segnalazione.createdAt, cutoffDate))
+				)
+				.orderBy(desc(segnalazione.createdAt)),
+			db
+				.select()
+				.from(segnalazione)
+				.where(eq(segnalazione.idPalestra, palestraId))
+				.orderBy(desc(segnalazione.createdAt))
+				.limit(LIMITE_SEGNALAZIONI_RECENTI_UI),
+			db
+				.select({
+					giornoSettimana: fasciaStorica.giornoSettimana,
+					oraInizio: fasciaStorica.oraInizio,
+					affluenzaMedia: fasciaStorica.affluenzaMedia,
+					campioni: fasciaStorica.campioni
+				})
+				.from(fasciaStorica)
+				.where(eq(fasciaStorica.idPalestra, palestraId))
+		]);
+
+	const riferimentoMs = oraMs ?? Date.now();
 	const microAreeByPalestra = mappaMicroAree(microAreeRows);
 	const palestraModel = mappaPalestraRow(row, microAreeByPalestra.get(palestraId) ?? []);
 
+	const { tutteUniche, recentiIds } = separaSegnalazioniDettaglio(
+		segnalazioniAttiveRows,
+		segnalazioniRecentiRows
+	);
 	const valutazioniBySegnalazione = await caricaValutazioniPerSegnalazioni(
-		segnalazioniRows.map((s) => s.id)
+		tutteUniche.map((s) => s.id)
 	);
-	const segnalazioniRecenti = segnalazioniRows.map((sRow) =>
-		mappaSegnalazioneRow(sRow, row.nome, valutazioniBySegnalazione.get(sRow.id) ?? [])
-	);
+	const mappateById = new Map<number, Segnalazione>();
+	for (const sRow of tutteUniche) {
+		mappateById.set(
+			sRow.id,
+			mappaSegnalazioneRow(sRow, row.nome, valutazioniBySegnalazione.get(sRow.id) ?? [])
+		);
+	}
 
-	const stato = calcolaStatoPalestra(palestraModel, segnalazioniRecenti, oraMs);
+	const segnalazioniAttive = segnalazioniAttiveRows
+		.map((sRow) => mappateById.get(sRow.id))
+		.filter((s): s is Segnalazione => Boolean(s));
+	const segnalazioniRecenti = recentiIds
+		.map((id) => mappateById.get(id))
+		.filter((s): s is Segnalazione => Boolean(s));
+
+	const stato = calcolaStatoPalestra(palestraModel, segnalazioniAttive, riferimentoMs);
 	palestraModel.indiceAffollamento = stato.indiceAggregato;
 	palestraModel.livelloAttuale = stato.livelloAttuale;
 
@@ -405,6 +482,7 @@ export async function ottieniDettaglioPalestraServer(
 	return {
 		palestra: palestraModel,
 		stato,
+		segnalazioniAttive,
 		segnalazioniRecenti,
 		storico
 	};

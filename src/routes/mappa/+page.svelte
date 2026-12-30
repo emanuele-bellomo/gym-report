@@ -6,6 +6,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Button from '#lib/components/ui/button/Button.svelte';
+	import { normalizzaStatoLive } from '#lib/domain/affollamento.ts';
 	import {
 		LIVELLI_AFFOLLAMENTO,
 		LIVELLO_META_MAP,
@@ -41,8 +42,17 @@
 		localita?.kind === 'municipality' ? `${localita.name} (${localita.province})` : localita?.name
 	);
 
+	let oraMs = $derived(appStore.oraCorrente(data.timestamp));
+
+	let risultatiAggiornati = $derived(
+		data.risultati.map((item) => {
+			const stato = normalizzaStatoLive(item.stato, oraMs);
+			return stato === item.stato ? item : { ...item, stato };
+		})
+	);
+
 	let risultati = $derived(
-		filtraEOrdinaPalestre(data.risultati, {
+		filtraEOrdinaPalestre(risultatiAggiornati, {
 			query,
 			localita,
 			posizione,
@@ -335,7 +345,7 @@
 						<p class="mt-2.5 flex items-center gap-1.5 text-xs text-ink-muted tabular-nums">
 							<Icon name="clock" size={13} class="shrink-0" />
 							<span>
-								{formatTempoTrascorso(selectedItem.stato.ultimoAggiornamento, appStore.oraMs)}
+								{formatTempoTrascorso(selectedItem.stato.ultimoAggiornamento, oraMs)}
 							</span>
 							{#if selectedItem.stato.segnalazioniValideCount > 0}
 								<span class="ml-auto">

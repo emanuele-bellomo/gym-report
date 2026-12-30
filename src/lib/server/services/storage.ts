@@ -3,7 +3,8 @@ import { SUPABASE_SECRET_KEY, SUPABASE_STORAGE_BUCKET, SUPABASE_URL } from '$app
 export type MimeFotoConsentito = 'image/jpeg' | 'image/png' | 'image/webp';
 export type EstensioneFotoConsentita = 'jpg' | 'png' | 'webp';
 
-export const MAX_FOTO_BYTES = 5 * 1024 * 1024;
+// Limite 4 MB compatibile con il body massimo di 4.5 MB su Vercel Serverless
+export const MAX_FOTO_BYTES = 4 * 1024 * 1024;
 export const MIN_FOTO_BYTES = 64;
 const DEFAULT_BUCKET = 'segnalazioni';
 
@@ -197,16 +198,22 @@ function stripPngMetadata(bytes: Uint8Array): Uint8Array {
 	return concatChunks(chunks);
 }
 
-/** Rimuove i chunk EXIF e XMP dai file WebP (RIFF) aggiornando flag VP8X e dimensione RIFF. */
-function stripWebpMetadata(bytes: Uint8Array): Uint8Array {
-	if (bytes.length < 12) return bytes;
+/**
+ * Rimuove i chunk EXIF e XMP dai file WebP (RIFF) aggiornando flag VP8X e dimensione RIFF.
+ * Restituisce `null` se il file è corrotto o troncato, evitando di restituire metadati non rimossi (RNF-10).
+ */
+function stripWebpMetadata(bytes: Uint8Array): Uint8Array | null {
+	if (bytes.length < 12) return null;
 
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const keptChunks: Uint8Array[] = [];
 	let offset = 12;
 	let removedAny = false;
 
-	while (offset + 8 <= bytes.length) {
+	while (offset < bytes.length) {
+		if (offset + 8 > bytes.length) {
+			return null;
+		}
 		const fourCC = String.fromCharCode(
 			bytes[offset],
 			bytes[offset + 1],
@@ -218,7 +225,7 @@ function stripWebpMetadata(bytes: Uint8Array): Uint8Array {
 		const end = offset + 8 + paddedSize;
 
 		if (end > bytes.length) {
-			return bytes;
+			return null;
 		}
 
 		if (fourCC === 'EXIF' || fourCC === 'XMP ') {
@@ -235,6 +242,7 @@ function stripWebpMetadata(bytes: Uint8Array): Uint8Array {
 		offset = end;
 	}
 
+	if (keptChunks.length === 0) return null;
 	if (!removedAny) return bytes;
 
 	const payloadSize = keptChunks.reduce((sum, c) => sum + c.length, 0);
@@ -250,7 +258,11 @@ function stripWebpMetadata(bytes: Uint8Array): Uint8Array {
 export function rimuoviMetadatiImmagine(bytes: Uint8Array, mime: MimeFotoConsentito): Uint8Array {
 	if (mime === 'image/jpeg') return stripJpegMetadata(bytes);
 	if (mime === 'image/png') return stripPngMetadata(bytes);
-	return stripWebpMetadata(bytes);
+	const sanitizzata = stripWebpMetadata(bytes);
+	if (!sanitizzata) {
+		throw new Error('Immagine WebP corrotta o troncata.');
+	}
+	return sanitizzata;
 }
 
 /** Valida dimensione, magic bytes e rimuove metadati EXIF/GPS prima dell'upload. */
@@ -263,7 +275,7 @@ export function validaESanitizzaImmagine(
 	}
 
 	if (bytes.byteLength > MAX_FOTO_BYTES) {
-		return { ok: false, errore: 'La foto supera la dimensione massima consentita di 5 MB.' };
+		return { ok: false, errore: 'La foto supera la dimensione massima consentita di 4 MB.' };
 	}
 
 	const rilevato = rilevaFormatoImmagine(bytes);
@@ -282,6 +294,22 @@ export function validaESanitizzaImmagine(
 		return {
 			ok: false,
 			errore: 'Il tipo di file dichiarato non corrisponde al contenuto dell’immagine.'
+		};
+	}
+
+	if (rilevato.mime === 'image/webp') {
+		const sanitizzata = stripWebpMetadata(bytes);
+		if (!sanitizzata) {
+			return {
+				ok: false,
+				errore: 'Immagine WebP corrotta o troncata: carica un file integro.'
+			};
+		}
+		return {
+			ok: true,
+			bytes: sanitizzata,
+			mime: rilevato.mime,
+			estensione: rilevato.estensione
 		};
 	}
 

@@ -11,4 +11,4 @@
 </svelte:head>
 
 <HomeHeroBanner />
-<GymCatalogSection risultatiIniziali={data.risultati} />
+<GymCatalogSection risultatiIniziali={data.risultati} timestamp={data.timestamp} />

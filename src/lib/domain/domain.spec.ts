@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
 	calcolaIndiceAggregato,
 	calcolaPesoTemporale,
+	calcolaStatoPalestra,
 	isSegnalazioneValida,
 	italySlot,
-	mappaLivello
+	mappaLivello,
+	normalizzaStatoLive
 } from './affollamento.ts';
 import { MINUTO_MS, TTL_SEGNALAZIONE_MINUTI } from './constants.ts';
 import {
@@ -12,6 +14,7 @@ import {
 	calcolaCooldownMs,
 	calcolaLivello,
 	calcolaNuovoTrustScore,
+	calcolaTrustScorePeer,
 	calcolaXP,
 	normalizzaStreakPerLettura,
 	settimanaAttivaIso,
@@ -126,6 +129,74 @@ describe('ServizioAffollamento (decadimento esponenziale, TTL e fuso orario)', (
 		expect(estate.day).toBe(2);
 		expect(estate.hour).toBe(18);
 	});
+
+	it('normalizzaStatoLive azzera lo stato live allo scadere dei 120 minuti (RF-12)', () => {
+		const t0 = 1_700_000_000_000;
+		const statoIniziale = {
+			indiceAggregato: 64,
+			livelloAttuale: 'AFFOLLATA' as const,
+			ultimoAggiornamento: t0,
+			segnalazioniValideCount: 2,
+			assenzaDatiRecenti: false,
+			sorgenteRecente: 'sessione' as const,
+			microAree: [
+				{
+					microArea: { id: '1', nome: 'Sala pesi', tipo: 'SALA_PESI' as const },
+					stato: 'AFFOLLATA' as const
+				}
+			],
+			microclima: { aerazione: 2 as const }
+		};
+
+		// Entro 120 min: invariato (stesso riferimento)
+		const primaDellaScadenza = normalizzaStatoLive(statoIniziale, t0 + 119 * MINUTO_MS);
+		expect(primaDellaScadenza).toBe(statoIniziale);
+
+		// A 120 min esatti: scatta RF-12 (assenza dati recenti)
+		const scaduto = normalizzaStatoLive(statoIniziale, t0 + 120 * MINUTO_MS);
+		expect(scaduto.assenzaDatiRecenti).toBe(true);
+		expect(scaduto.indiceAggregato).toBeNull();
+		expect(scaduto.livelloAttuale).toBeNull();
+		expect(scaduto.ultimoAggiornamento).toBeNull();
+		expect(scaduto.segnalazioniValideCount).toBe(0);
+		expect(scaduto.microAree).toEqual([
+			{ microArea: { id: '1', nome: 'Sala pesi', tipo: 'SALA_PESI' }, stato: null }
+		]);
+		expect(scaduto.microclima).toEqual({});
+	});
+
+	it('calcolaStatoPalestra abbina le micro-aree per microAreaId anche con più aree dello stesso tipo', () => {
+		const ora = 1_700_000_000_000;
+		const palestraMultiSale = {
+			id: '1',
+			nome: 'Fit Club',
+			indirizzo: 'Via Roma 1',
+			comune: 'Bari',
+			codiceComune: '072006',
+			regione: 'Puglia',
+			latitudine: 41.12,
+			longitudine: 16.86,
+			indiceAffollamento: null,
+			livelloAttuale: null,
+			microAree: [
+				{ id: '10', nome: 'Sala corsi 1', tipo: 'SALE_CORSI' as const },
+				{ id: '11', nome: 'Sala corsi 2', tipo: 'SALE_CORSI' as const }
+			]
+		};
+		const report = creaSegnalazione({
+			timestamp: ora - 5 * MINUTO_MS,
+			microAree: [
+				{ microAreaId: '10', tipo: 'SALE_CORSI', stato: 'LIBERA' },
+				{ microAreaId: '11', tipo: 'SALE_CORSI', stato: 'PIENA' }
+			]
+		});
+
+		const stato = calcolaStatoPalestra(palestraMultiSale, [report], ora);
+		expect(stato.microAree.map((m) => [m.microArea.id, m.stato])).toEqual([
+			['10', 'LIBERA'],
+			['11', 'PIENA']
+		]);
+	});
 });
 
 describe('MotoreGamification (Trust Score, XP, Streak settimanale, Badge e Rate Limit)', () => {
@@ -134,6 +205,65 @@ describe('MotoreGamification (Trust Score, XP, Streak settimanale, Badge e Rate 
 		expect(calcolaNuovoTrustScore(0.5, 100, 0)).toBeCloseTo(0.425, 3);
 		expect(calcolaNuovoTrustScore(0.1, 100, 0)).toBe(0.1);
 		expect(calcolaNuovoTrustScore(1.0, 50, 50)).toBe(1.0);
+	});
+
+	it('applica peer cross-validation senza self-bias sul Trust Score (RF-20)', () => {
+		const ora = 1_700_000_000_000;
+		const proprioAppenaInviato = creaSegnalazione({
+			id: 's-self-now',
+			utenteId: 'u1',
+			timestamp: ora,
+			affollamento: 100,
+			utenteTrustScore: 0.5
+		});
+		const proprioPrecedente = creaSegnalazione({
+			id: 's-self-prev',
+			utenteId: 'u1',
+			timestamp: ora - 45 * MINUTO_MS,
+			affollamento: 100,
+			utenteTrustScore: 0.5
+		});
+
+		// Nessun report di altri utenti: il Trust Score non viene gonfiato dal proprio report
+		const senzaPeer = calcolaTrustScorePeer(
+			0.5,
+			100,
+			'u1',
+			[proprioAppenaInviato, proprioPrecedente],
+			ora
+		);
+		expect(senzaPeer).toEqual({ nuovoTrustScore: 0.5, cAggPeer: null });
+
+		// Con un peer decaduto (60 min fa, 20%) e un report spam (100%):
+		// cAggPeer deve restare 20 (senza contaminazione del report u1) e abbassare il Trust Score
+		const peerDecaduto = creaSegnalazione({
+			id: 's-peer-1',
+			utenteId: 'u2',
+			timestamp: ora - 60 * MINUTO_MS,
+			affollamento: 20,
+			utenteTrustScore: 0.5
+		});
+		const spamControPeer = calcolaTrustScorePeer(
+			0.5,
+			100,
+			'u1',
+			[proprioAppenaInviato, peerDecaduto],
+			ora
+		);
+		expect(spamControPeer.cAggPeer).toBe(20);
+		// 0.85 * 0.5 + 0.15 * (1 - 0.8) = 0.455
+		expect(spamControPeer.nuovoTrustScore).toBeCloseTo(0.455, 3);
+
+		// Con peer scaduto (>=120 min): escluso, Trust Score invariato
+		const peerScaduto = creaSegnalazione({
+			id: 's-peer-old',
+			utenteId: 'u2',
+			timestamp: ora - 120 * MINUTO_MS,
+			affollamento: 20
+		});
+		expect(calcolaTrustScorePeer(0.5, 100, 'u1', [proprioAppenaInviato, peerScaduto], ora)).toEqual(
+			{ nuovoTrustScore: 0.5, cAggPeer: null }
+		);
 	});
 
 	it('applica i moltiplicatori XP per tutte le combinazioni e calcola il livello (RF-18 / RF-19)', () => {
@@ -232,5 +362,31 @@ describe('MotoreGamification (Trust Score, XP, Streak settimanale, Badge e Rate 
 			5
 		);
 		expect(sbloccati.map((b) => b.id)).toEqual(['occhio-alla-sala', 'costanza-settimanale']);
+
+		// Semantica AND su badge con più soglie (coerente con selezionaNuoviBadgeDaCatalogo)
+		const badgeCombinato = [
+			{
+				id: 'veterano',
+				nome: 'Veterano',
+				descrizione: '100 XP e streak 3',
+				icona: 'shield' as const,
+				sogliaXP: 100,
+				sogliaStreak: 3
+			}
+		];
+		expect(
+			valutaBadgeSbloccabili(
+				{ puntiXP: 150, streakSettimanale: 2, badgeIds: [] },
+				10,
+				badgeCombinato
+			)
+		).toEqual([]);
+		expect(
+			valutaBadgeSbloccabili(
+				{ puntiXP: 150, streakSettimanale: 3, badgeIds: [] },
+				10,
+				badgeCombinato
+			).map((b) => b.id)
+		).toEqual(['veterano']);
 	});
 });

@@ -6,6 +6,7 @@
 	import Icon from './Icon.svelte';
 	import PlaceSearch from './PlaceSearch.svelte';
 	import Button from './ui/button/Button.svelte';
+	import { normalizzaStatoLive } from '#lib/domain/affollamento.ts';
 	import { LIVELLI_AFFOLLAMENTO, RAGGIO_RICERCA_KM } from '#lib/domain/constants.ts';
 	import { filtraEOrdinaPalestre } from '#lib/domain/ricerca.ts';
 	import { richiediCoordinateGPS } from '#lib/services/gps.ts';
@@ -21,9 +22,10 @@
 
 	interface Props {
 		risultatiIniziali: readonly RisultatoRicercaPalestra[];
+		timestamp: number;
 	}
 
-	let { risultatiIniziali }: Props = $props();
+	let { risultatiIniziali, timestamp }: Props = $props();
 
 	let searchInput: HTMLInputElement | undefined = $state();
 	let query = $state('');
@@ -40,8 +42,17 @@
 		localita?.kind === 'municipality' ? `${localita.name} (${localita.province})` : localita?.name
 	);
 
+	let oraMs = $derived(appStore.oraCorrente(timestamp));
+
+	let risultatiAggiornati = $derived(
+		risultatiIniziali.map((item) => {
+			const stato = normalizzaStatoLive(item.stato, oraMs);
+			return stato === item.stato ? item : { ...item, stato };
+		})
+	);
+
 	let risultati = $derived(
-		filtraEOrdinaPalestre(risultatiIniziali, {
+		filtraEOrdinaPalestre(risultatiAggiornati, {
 			query,
 			localita,
 			posizione,
@@ -278,7 +289,7 @@
 				</h2>
 				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 					{#each preferiteNeiRisultati as { palestra, stato, distanzaKm } (palestra.id)}
-						<GymCard {palestra} {stato} {distanzaKm} oraMs={appStore.oraMs} />
+						<GymCard {palestra} {stato} {distanzaKm} {oraMs} />
 					{/each}
 				</div>
 			</div>
@@ -288,14 +299,14 @@
 				</h2>
 				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 					{#each altreNeiRisultati as { palestra, stato, distanzaKm } (palestra.id)}
-						<GymCard {palestra} {stato} {distanzaKm} oraMs={appStore.oraMs} />
+						<GymCard {palestra} {stato} {distanzaKm} {oraMs} />
 					{/each}
 				</div>
 			</div>
 		{:else}
 			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 				{#each risultati as { palestra, stato, distanzaKm } (palestra.id)}
-					<GymCard {palestra} {stato} {distanzaKm} oraMs={appStore.oraMs} />
+					<GymCard {palestra} {stato} {distanzaKm} {oraMs} />
 				{/each}
 			</div>
 		{/if}

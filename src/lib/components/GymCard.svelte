@@ -4,6 +4,7 @@
 	import CrowdBars from './CrowdBars.svelte';
 	import Icon from './Icon.svelte';
 	import Button from './ui/button/Button.svelte';
+	import { normalizzaStatoLive } from '#lib/domain/affollamento.ts';
 	import { LIVELLO_META_MAP } from '#lib/domain/constants.ts';
 	import { appStore } from '#lib/stores/app.svelte.ts';
 	import { formatKm, formatTempoTrascorso } from '#lib/utils.ts';
@@ -18,13 +19,14 @@
 
 	let { palestra, stato, distanzaKm, oraMs }: Props = $props();
 
+	let statoLive = $derived(normalizzaStatoLive(stato, oraMs));
 	let dettagliHref = $derived(resolve('/palestre/[id]', { id: encodeURIComponent(palestra.id) }));
 	let segnalaHref = $derived(resolve('/segnala/[id]', { id: encodeURIComponent(palestra.id) }));
 	let preferita = $derived(appStore.isPreferita(palestra.id));
 	let vicinaPerSegnalare = $derived(distanzaKm !== null && distanzaKm <= 0.15);
 	let livelloMeta = $derived(
-		!stato.assenzaDatiRecenti && stato.livelloAttuale
-			? LIVELLO_META_MAP[stato.livelloAttuale]
+		!statoLive.assenzaDatiRecenti && statoLive.livelloAttuale
+			? LIVELLO_META_MAP[statoLive.livelloAttuale]
 			: null
 	);
 	let borderColor = $derived(livelloMeta?.bordo ?? 'var(--crowd-none-border)');
@@ -36,12 +38,12 @@
 	style:--card-border-hover={hoverBorderColor}
 	class={[
 		'gym-card surface-card relative flex min-w-0 flex-col p-4 text-left transition-colors',
-		stato.assenzaDatiRecenti && 'gym-card-stale'
+		statoLive.assenzaDatiRecenti && 'gym-card-stale'
 	]}
 >
 	<div class="flex items-start justify-between gap-2">
 		<div class="flex flex-wrap items-center gap-1.5">
-			<CrowdBadge livello={stato.livelloAttuale} indice={stato.indiceAggregato} />
+			<CrowdBadge livello={statoLive.livelloAttuale} indice={statoLive.indiceAggregato} />
 			<span
 				class="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-secondary"
 			>
@@ -83,17 +85,17 @@
 		</p>
 	</div>
 
-	{#if !stato.assenzaDatiRecenti}
+	{#if !statoLive.assenzaDatiRecenti}
 		<div class="mt-3.5">
-			<CrowdBars indice={stato.indiceAggregato} livello={stato.livelloAttuale} />
+			<CrowdBars indice={statoLive.indiceAggregato} livello={statoLive.livelloAttuale} />
 		</div>
 		<p class="mt-auto flex items-center gap-1.5 pt-3 text-xs text-ink-muted tabular-nums">
 			<Icon name="clock" size={14} class="shrink-0" />
-			<span>{formatTempoTrascorso(stato.ultimoAggiornamento, oraMs)}</span>
-			{#if stato.segnalazioniValideCount > 0}
+			<span>{formatTempoTrascorso(statoLive.ultimoAggiornamento, oraMs)}</span>
+			{#if statoLive.segnalazioniValideCount > 0}
 				<span class="ml-auto">
-					{stato.segnalazioniValideCount}
-					{stato.segnalazioniValideCount === 1 ? 'segnalazione attiva' : 'segnalazioni attive'}
+					{statoLive.segnalazioniValideCount}
+					{statoLive.segnalazioniValideCount === 1 ? 'segnalazione attiva' : 'segnalazioni attive'}
 				</span>
 			{/if}
 		</p>

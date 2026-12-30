@@ -127,7 +127,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 				return rispostaErrore(
 					422,
 					'MODERAZIONE',
-					'La foto supera la dimensione massima consentita di 5 MB.'
+					'La foto supera la dimensione massima consentita di 4 MB.'
 				);
 			}
 

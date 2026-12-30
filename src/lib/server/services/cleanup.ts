@@ -147,6 +147,72 @@ export function calcolaAggiornamentiCachePalestre(
 }
 
 /**
+ * Ricalcola o azzera la cache (`indice_affollamento`, `livello_attuale`, `ultimo_aggiornamento`)
+ * sulle palestre indicate a partire dalle segnalazioni ancora valide in DB (usato da cleanup TTL e SD-05).
+ */
+export async function ricalcolaCachePalestre(
+	palestraIds: readonly number[],
+	oraMs = Date.now()
+): Promise<{ palestreRicalcolate: number; palestreAzzerate: number }> {
+	const uniqueIds = Array.from(new Set(palestraIds));
+	if (uniqueIds.length === 0) {
+		return { palestreRicalcolate: 0, palestreAzzerate: 0 };
+	}
+
+	const nowIso = new Date(oraMs).toISOString();
+	return db.transaction(async (tx) => {
+		const rimanentiValide = await tx
+			.select({
+				idPalestra: segnalazione.idPalestra,
+				createdAt: segnalazione.createdAt,
+				ttlMinuti: segnalazione.ttlMinuti,
+				affollamento: segnalazione.affollamento,
+				utenteTrustScore: segnalazione.utenteTrustScore
+			})
+			.from(segnalazione)
+			.where(
+				and(
+					inArray(segnalazione.idPalestra, uniqueIds),
+					sql`${segnalazione.createdAt} + (${segnalazione.ttlMinuti}::integer * interval '1 minute') > ${nowIso}::timestamptz`
+				)
+			);
+
+		const { daAzzerare, daRicalcolare } = calcolaAggiornamentiCachePalestre(
+			uniqueIds,
+			rimanentiValide,
+			oraMs
+		);
+
+		if (daAzzerare.length > 0) {
+			await tx
+				.update(palestra)
+				.set({
+					indiceAffollamento: null,
+					livelloAttuale: null,
+					ultimoAggiornamento: null
+				})
+				.where(inArray(palestra.id, daAzzerare));
+		}
+
+		for (const update of daRicalcolare) {
+			await tx
+				.update(palestra)
+				.set({
+					indiceAffollamento: update.indiceAffollamento,
+					livelloAttuale: update.livelloAttuale,
+					ultimoAggiornamento: update.ultimoAggiornamento
+				})
+				.where(eq(palestra.id, update.idPalestra));
+		}
+
+		return {
+			palestreRicalcolate: daRicalcolare.length,
+			palestreAzzerate: daAzzerare.length
+		};
+	});
+}
+
+/**
  * Pulizia automatica segnalazioni scadute oltre `ttl_minuti` (RF-11, UC-11):
  * 1. Individua tutte le segnalazioni con `created_at + ttl_minuti <= ora`
  * 2. Rimuove eventuali foto allegate da Supabase Storage (fuori dalla transazione DB)
@@ -194,7 +260,7 @@ export async function rimuoviSegnalazioniScadute(
 			}
 		}
 
-		// Intercetta anche palestre la cui cache è rimasta non-null ma stale (es. dopo eliminazione account CASCADE)
+		// Intercetta anche palestre la cui cache è rimasta non-null ma stale o senza report validi (es. dopo eliminazione account CASCADE)
 		const palestreStale = await tx
 			.select({ id: palestra.id })
 			.from(palestra)
@@ -205,7 +271,15 @@ export async function rimuoviSegnalazioniScadute(
 						isNotNull(palestra.livelloAttuale),
 						isNotNull(palestra.ultimoAggiornamento)
 					),
-					or(isNull(palestra.ultimoAggiornamento), lte(palestra.ultimoAggiornamento, cutoffDate))
+					or(
+						isNull(palestra.ultimoAggiornamento),
+						lte(palestra.ultimoAggiornamento, cutoffDate),
+						sql`NOT EXISTS (
+							SELECT 1 FROM ${segnalazione}
+							WHERE ${segnalazione.idPalestra} = ${palestra.id}
+							AND ${segnalazione.createdAt} + (${segnalazione.ttlMinuti}::integer * interval '1 minute') > ${nowIso}::timestamptz
+						)`
+					)
 				)
 			);
 

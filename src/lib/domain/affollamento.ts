@@ -89,7 +89,9 @@ export function calcolaStatoPalestra(
 
 	const microAree = palestra.microAree.map((microArea) => {
 		for (const s of valide) {
-			const val = s.microAree.find((m) => m.tipo === microArea.tipo);
+			const val = s.microAree.find((m) =>
+				m.microAreaId ? m.microAreaId === microArea.id : m.tipo === microArea.tipo
+			);
 			if (val) {
 				return { microArea, stato: val.stato, note: val.note };
 			}
@@ -112,6 +114,31 @@ export function calcolaStatoPalestra(
 		sorgenteRecente: piuRecente?.sorgente,
 		microAree,
 		microclima
+	};
+}
+
+/**
+ * Aggiorna uno snapshot di StatoPalestraLive rispetto a oraMs:
+ * se l'ultimo aggiornamento ha superato il TTL (120 min), attiva lo stato di assenza dati recenti (RF-12).
+ */
+export function normalizzaStatoLive(stato: StatoPalestraLive, oraMs: number): StatoPalestraLive {
+	if (
+		stato.assenzaDatiRecenti ||
+		stato.ultimoAggiornamento === null ||
+		oraMs - stato.ultimoAggiornamento < TTL_SEGNALAZIONE_MS
+	) {
+		return stato;
+	}
+
+	return {
+		indiceAggregato: null,
+		livelloAttuale: null,
+		ultimoAggiornamento: null,
+		segnalazioniValideCount: 0,
+		assenzaDatiRecenti: true,
+		sorgenteRecente: undefined,
+		microAree: stato.microAree.map((item) => ({ microArea: item.microArea, stato: null })),
+		microclima: {}
 	};
 }
 

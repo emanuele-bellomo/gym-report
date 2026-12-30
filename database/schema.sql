@@ -63,7 +63,7 @@ CREATE TABLE verification (
 
 CREATE TABLE profilo_utente (
     user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
-    username text NOT NULL UNIQUE CHECK (length(username) BETWEEN 3 AND 30),
+    username text NOT NULL UNIQUE CHECK (length(username) BETWEEN 3 AND 30 AND username = btrim(username)),
     trust_score double precision NOT NULL DEFAULT 0.5 CHECK (trust_score >= 0 AND trust_score <= 1),
     punti_xp integer NOT NULL DEFAULT 0 CHECK (punti_xp >= 0),
     livello integer NOT NULL DEFAULT 1 CHECK (livello >= 1),
@@ -81,7 +81,7 @@ CREATE TABLE badge (
     codice text NOT NULL UNIQUE,
     nome text NOT NULL UNIQUE,
     descrizione text NOT NULL,
-    icona text NOT NULL DEFAULT 'check',
+    icona text NOT NULL DEFAULT 'check' CHECK (icona IN ('check', 'flag', 'flame', 'shield', 'bolt')),
     soglia_xp integer CHECK (soglia_xp IS NULL OR soglia_xp > 0),
     soglia_streak integer CHECK (soglia_streak IS NULL OR soglia_streak > 0),
     soglia_segnalazioni integer CHECK (soglia_segnalazioni IS NULL OR soglia_segnalazioni > 0),
@@ -123,7 +123,7 @@ CREATE TABLE micro_area (
     id_palestra bigint NOT NULL REFERENCES palestra(id) ON DELETE CASCADE,
     nome text NOT NULL,
     tipo tipo_micro_area NOT NULL,
-    UNIQUE (id_palestra, tipo, nome)
+    CONSTRAINT uq_micro_area_palestra_tipo_nome UNIQUE (id_palestra, tipo, nome)
 );
 
 CREATE TABLE fascia_storica (
@@ -160,9 +160,12 @@ CREATE TABLE valutazione_micro_area (
 );
 
 -- Better Auth
-CREATE INDEX idx_session_user_id ON session (user_id);
-CREATE INDEX idx_account_user_id ON account (user_id);
-CREATE INDEX idx_verification_identifier ON verification (identifier);
+CREATE INDEX session_userId_idx ON session (user_id);
+CREATE INDEX account_userId_idx ON account (user_id);
+CREATE INDEX verification_identifier_idx ON verification (identifier);
+
+-- Profilo utente (univocità case-insensitive su username)
+CREATE UNIQUE INDEX idx_profilo_utente_username_lower ON profilo_utente (lower(username));
 
 -- Gamification
 CREATE INDEX idx_utente_badge_id_badge ON utente_badge (id_badge);
@@ -178,3 +181,17 @@ CREATE INDEX idx_segnalazione_created_at ON segnalazione (created_at);
 
 -- Valutazioni micro-aree (seconda FK non leading nella PK composita)
 CREATE INDEX idx_valutazione_micro_area_id_micro_area ON valutazione_micro_area (id_micro_area);
+
+-- Row Level Security (default-deny su PostgREST/Supabase, accesso gestito dal backend SvelteKit)
+ALTER TABLE "user" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE session ENABLE ROW LEVEL SECURITY;
+ALTER TABLE account ENABLE ROW LEVEL SECURITY;
+ALTER TABLE verification ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profilo_utente ENABLE ROW LEVEL SECURITY;
+ALTER TABLE badge ENABLE ROW LEVEL SECURITY;
+ALTER TABLE utente_badge ENABLE ROW LEVEL SECURITY;
+ALTER TABLE palestra ENABLE ROW LEVEL SECURITY;
+ALTER TABLE micro_area ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fascia_storica ENABLE ROW LEVEL SECURITY;
+ALTER TABLE segnalazione ENABLE ROW LEVEL SECURITY;
+ALTER TABLE valutazione_micro_area ENABLE ROW LEVEL SECURITY;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import 'leaflet/dist/leaflet.css';
 	import type * as Leaflet from 'leaflet';
@@ -30,6 +31,7 @@
 	let userLayer: Leaflet.LayerGroup | null = null;
 	let lastBoundsSignature = '';
 	let lastFocusedId: string | null = null;
+	let hadPosizione = false;
 
 	function prefersReducedMotion(): boolean {
 		return (
@@ -149,6 +151,7 @@
 			userLayer = null;
 			lastBoundsSignature = '';
 			lastFocusedId = null;
+			hadPosizione = false;
 			if (localMap) {
 				localMap.remove();
 			}
@@ -234,8 +237,15 @@
 		if (!L || !map || !layer) return;
 
 		layer.clearLayers();
-		if (!pos) return;
+		if (!pos) {
+			if (hadPosizione) {
+				hadPosizione = false;
+				untrack(() => fitAllMarkers(true));
+			}
+			return;
+		}
 
+		hadPosizione = true;
 		const latlng: [number, number] = [pos.latitudine, pos.longitudine];
 
 		L.circle(latlng, {
@@ -258,7 +268,7 @@
 			.bindTooltip('La tua posizione', { direction: 'top', className: 'gym-map-tooltip' })
 			.addTo(layer);
 
-		fitAllMarkers(true);
+		untrack(() => fitAllMarkers(true));
 	});
 </script>
 

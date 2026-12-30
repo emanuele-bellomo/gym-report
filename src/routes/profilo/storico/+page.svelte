@@ -27,11 +27,12 @@
 		MICRO_AREE_DEFAULT.map((m) => [m.tipo, m.nome])
 	) as Record<TipoMicroArea, string>;
 
+	let oraMs = $derived(appStore.oraCorrente(data.timestamp));
 	let filtro = $state<'tutte' | 'attive' | 'scadute'>('tutte');
 	let utente = $derived(data.utente);
 	let appenaInviata = $derived(page.url.searchParams.get('inviata') === '1');
 	let tutte = $derived(data.segnalazioni);
-	let attiveCount = $derived(tutte.filter((s) => isSegnalazioneValida(s, appStore.oraMs)).length);
+	let attiveCount = $derived(tutte.filter((s) => isSegnalazioneValida(s, oraMs)).length);
 	let scaduteCount = $derived(tutte.length - attiveCount);
 
 	let ultimaSegnalazione = $derived(
@@ -43,7 +44,7 @@
 	let filtrate = $derived(
 		tutte.filter((s) => {
 			if (filtro === 'tutte') return true;
-			const attiva = isSegnalazioneValida(s, appStore.oraMs);
+			const attiva = isSegnalazioneValida(s, oraMs);
 			return filtro === 'attive' ? attiva : !attiva;
 		})
 	);
@@ -56,7 +57,7 @@
 <div class="mx-auto max-w-3xl">
 	<PageHeader
 		title="Storico personale"
-		subtitle="Tutte le segnalazioni inviate con il tuo account (restano attive per 2 ore)."
+		subtitle="Segnalazioni inviate con il tuo account (restano attive per 2 ore; quelle scadute vengono rimosse automaticamente ogni 15 minuti)."
 		backHref="/profilo"
 		backLabel="Torna al profilo"
 	/>
@@ -149,10 +150,11 @@
 		{:else}
 			<div class="grid gap-3">
 				{#each filtrate as report (report.id)}
-					{@const attiva = isSegnalazioneValida(report, appStore.oraMs)}
+					{@const attiva = isSegnalazioneValida(report, oraMs)}
+					{@const ttlMs = (report.ttlMinuti || TTL_SEGNALAZIONE_MS / MINUTO_MS) * MINUTO_MS}
 					{@const minResidui = Math.max(
 						1,
-						Math.ceil((TTL_SEGNALAZIONE_MS - (appStore.oraMs - report.timestamp)) / MINUTO_MS)
+						Math.ceil((ttlMs - Math.max(0, oraMs - report.timestamp)) / MINUTO_MS)
 					)}
 					<Card class="p-4 sm:p-5">
 						<div class="flex flex-wrap items-start justify-between gap-2">

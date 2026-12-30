@@ -15,7 +15,8 @@
 
 	const uid = $props.id();
 	let currentSlot = $derived(italySlot(oraMs));
-	let giornoSelezionato = $state(italySlot(Date.now()).day);
+	let giornoOverride = $state<number | null>(null);
+	let giornoSelezionato = $derived(giornoOverride ?? currentSlot.day);
 	let oraIspezionata = $state<number | null>(null);
 
 	let fasce = $derived(
@@ -68,7 +69,7 @@
 			return;
 		}
 		event.preventDefault();
-		giornoSelezionato = next;
+		giornoOverride = next;
 		oraIspezionata = null;
 		document.getElementById(`${uid}-tab-${next}`)?.focus();
 	}
@@ -140,7 +141,7 @@
 				aria-controls={`${uid}-panel`}
 				tabindex={selected ? 0 : -1}
 				onclick={() => {
-					giornoSelezionato = index;
+					giornoOverride = index;
 					oraIspezionata = null;
 				}}
 				onkeydown={(e) => handleTabKeyDown(e, index)}

@@ -139,7 +139,32 @@ describe('storage — rilevamento formato, validazione e rimozione EXIF/XMP/GPS 
 		expect(stripped[12 + 8] & 0x10).toBe(0x10);
 	});
 
-	it('rifiuta file corrotti, troppo grandi, con magic bytes errati o MIME incoerente', () => {
+	it('rifiuta WebP troncati o con chunk corrotto invece di restituire EXIF non rimossi (RNF-10)', () => {
+		const vp8 = creaChunkRiff('VP8 ', new Uint8Array(48));
+		const exif = creaChunkRiff('EXIF', new TextEncoder().encode('WEBP_SENSITIVE_GPS'));
+		// Chunk finale corrotto: dichiara 500 byte ma ne contiene solo 4
+		const corruptChunk = new Uint8Array(12);
+		corruptChunk.set(new TextEncoder().encode('JUNK'), 0);
+		new DataView(corruptChunk.buffer).setUint32(4, 500, true);
+
+		const body = concatBytes(vp8, exif, corruptChunk);
+		const header = new Uint8Array(12);
+		header.set(new TextEncoder().encode('RIFF'), 0);
+		new DataView(header.buffer).setUint32(4, 4 + body.length, true);
+		header.set(new TextEncoder().encode('WEBP'), 8);
+
+		const corruptedWebp = concatBytes(header, body);
+		const esito = validaESanitizzaImmagine(corruptedWebp, 'image/webp');
+		expect(esito.ok).toBe(false);
+		expect(() => rimuoviMetadatiImmagine(corruptedWebp, 'image/webp')).toThrow();
+
+		// Trailing bytes parziali (<8 byte) dopo chunk validi: rifiutato
+		const trailingGarbageWebp = concatBytes(header, vp8, exif, new Uint8Array([0x01, 0x02, 0x03]));
+		expect(validaESanitizzaImmagine(trailingGarbageWebp, 'image/webp').ok).toBe(false);
+	});
+
+	it('rifiuta file corrotti, troppo grandi (>4 MB), con magic bytes errati o MIME incoerente', () => {
+		expect(MAX_FOTO_BYTES).toBe(4 * 1024 * 1024);
 		expect(validaESanitizzaImmagine(new Uint8Array(10)).ok).toBe(false);
 		expect(validaESanitizzaImmagine(new Uint8Array(MAX_FOTO_BYTES + 1)).ok).toBe(false);
 		expect(validaESanitizzaImmagine(new TextEncoder().encode('not-an-image'.repeat(10))).ok).toBe(

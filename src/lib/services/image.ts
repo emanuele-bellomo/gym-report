@@ -1,5 +1,5 @@
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const MAX_RAW_INPUT_BYTES = 15 * 1024 * 1024;
 const DEFAULT_MAX_SIDE = 1600;
 const DEFAULT_QUALITY = 0.82;
@@ -120,7 +120,7 @@ export async function comprimiImmagineClient(
 			throw new Error('Codifica immagine fallita');
 		}
 
-		// Se ancora sopra 5 MB, prova una compressione più spinta
+		// Se ancora sopra 4 MB, prova una compressione più spinta
 		if (blob.size > MAX_UPLOAD_BYTES) {
 			const retry = await canvasToBlob(canvas, 'image/jpeg', 0.65);
 			if (retry) {
@@ -132,7 +132,7 @@ export async function comprimiImmagineClient(
 		if (blob.size > MAX_UPLOAD_BYTES) {
 			return {
 				ok: false,
-				errore: 'La foto supera comunque i 5 MB dopo la compressione. Scegli un’altra immagine.'
+				errore: 'La foto supera comunque i 4 MB dopo la compressione. Scegli un’altra immagine.'
 			};
 		}
 
@@ -146,7 +146,7 @@ export async function comprimiImmagineClient(
 			dimensioneFinale: blob.size
 		};
 	} catch {
-		// Fallback al file originale se già <= 5 MB (verrà comunque ripulito da EXIF lato server)
+		// Fallback al file originale se già <= 4 MB (verrà comunque ripulito da EXIF lato server)
 		if (file.size <= MAX_UPLOAD_BYTES) {
 			const mime = file.type as 'image/jpeg' | 'image/png' | 'image/webp';
 			return {
@@ -162,7 +162,7 @@ export async function comprimiImmagineClient(
 		return {
 			ok: false,
 			errore:
-				'Impossibile elaborare la foto selezionata. Prova con un’immagine più leggera (max 5 MB).'
+				'Impossibile elaborare la foto selezionata. Prova con un’immagine più leggera (max 4 MB).'
 		};
 	}
 }

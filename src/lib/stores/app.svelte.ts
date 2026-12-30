@@ -1,4 +1,4 @@
-import type { LivelloAffollamento, TipoMicroArea, UtenteRegistrato } from '#lib/types/domain.ts';
+import type { LivelloAffollamento, UtenteRegistrato } from '#lib/types/domain.ts';
 
 export type OrdinamentoPalestre = 'consigliate' | 'piu-vicine' | 'meno-affollate' | 'piu-recenti';
 
@@ -13,7 +13,7 @@ export interface RiepilogoRicompensa {
 
 export interface BozzaSegnalazione {
 	affollamento: number | null;
-	microAreaStati: Record<TipoMicroArea, LivelloAffollamento | ''>;
+	microAreaStati: Record<string, LivelloAffollamento | ''>;
 	clima: { aerazione: 0 | 1 | 2 | 3; igiene: 0 | 1 | 2 | 3; rumore: 0 | 1 | 2 | 3 };
 	note: string;
 }
@@ -36,6 +36,7 @@ class GymReportUiStore {
 	utente = $state<UtenteRegistrato | null>(null);
 	preferitiIds = $state<string[]>([]);
 	oraMs = $state<number>(Date.now());
+	clockStarted = $state<boolean>(false);
 	toast = $state<string>('');
 	ultimaSegnalazioneId = $state<string | null>(null);
 	ultimaRicompensa = $state<RiepilogoRicompensa | null>(null);
@@ -115,18 +116,37 @@ class GymReportUiStore {
 		}
 	}
 
+	oraCorrente(fallbackMs: number): number {
+		return this.clockStarted ? Math.max(this.oraMs, fallbackMs) : fallbackMs;
+	}
+
+	aggiornaOrologio(minMs?: number): void {
+		if (typeof window === 'undefined') return;
+		const now = Date.now();
+		this.oraMs = Math.max(this.oraMs, now, minMs ?? now);
+		this.clockStarted = true;
+	}
+
 	avviaOrologio(): () => void {
 		this.ripristinaDaStorage();
 		if (this.clockTimer) clearInterval(this.clockTimer);
 		this.oraMs = Date.now();
+		this.clockStarted = true;
 		this.clockTimer = setInterval(() => {
-			this.oraMs = Date.now();
+			this.oraMs = Math.max(this.oraMs, Date.now());
 		}, 15_000);
+		const handleVisibilityChange = () => {
+			if (document.visibilityState === 'visible') {
+				this.oraMs = Math.max(this.oraMs, Date.now());
+			}
+		};
+		document.addEventListener('visibilitychange', handleVisibilityChange);
 		return () => {
 			if (this.clockTimer) {
 				clearInterval(this.clockTimer);
 				this.clockTimer = null;
 			}
+			document.removeEventListener('visibilitychange', handleVisibilityChange);
 		};
 	}
 

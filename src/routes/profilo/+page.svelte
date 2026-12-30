@@ -9,7 +9,7 @@
 	import Button from '#lib/components/ui/button/Button.svelte';
 	import Card from '#lib/components/ui/card/Card.svelte';
 	import Dialog from '#lib/components/ui/dialog/Dialog.svelte';
-	import { isSegnalazioneValida } from '#lib/domain/affollamento.ts';
+	import { isSegnalazioneValida, normalizzaStatoLive } from '#lib/domain/affollamento.ts';
 	import { appStore } from '#lib/stores/app.svelte.ts';
 	import { themeStore, type ThemePreference } from '#lib/stores/theme.svelte.ts';
 	import { formatDateTime } from '#lib/utils.ts';
@@ -17,10 +17,16 @@
 
 	let { data }: PageProps = $props();
 
+	let oraMs = $derived(appStore.oraCorrente(data.timestamp));
 	let utente = $derived(data.utente);
 	let segnalazioniPersonali = $derived(data.segnalazioniRecenti);
 	let preferite = $derived(
-		data.palestreCatalogo.filter((item) => appStore.isPreferita(item.palestra.id))
+		data.palestreCatalogo
+			.filter((item) => appStore.isPreferita(item.palestra.id))
+			.map((item) => {
+				const stato = normalizzaStatoLive(item.stato, oraMs);
+				return stato === item.stato ? item : { ...item, stato };
+			})
 	);
 
 	let savingNotifiche = $state(false);
@@ -217,7 +223,7 @@
 								<p class="font-semibold text-ink">{report.palestraNome}</p>
 								<p class="mt-0.5 text-xs text-ink-muted">
 									{formatDateTime(report.timestamp)} ·
-									{isSegnalazioneValida(report, appStore.oraMs) ? 'Attiva' : 'Scaduta'}
+									{isSegnalazioneValida(report, oraMs) ? 'Attiva' : 'Scaduta'}
 								</p>
 							</li>
 						{/each}

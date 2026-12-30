@@ -1,19 +1,22 @@
 import type { PageServerLoad } from './$types';
-import { ottieniDettaglioPalestraServer, parsePalestraId } from '#lib/server/services/palestre.ts';
+import {
+	ottieniPalestraConMicroAreeServer,
+	parsePalestraId
+} from '#lib/server/services/palestre.ts';
 import { ottieniCooldownPalestraServer } from '#lib/server/services/segnalazioni.ts';
 
 export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 	setHeaders({ 'cache-control': 'no-store' });
 
+	const oraMs = Date.now();
 	const palestraId = parsePalestraId(params.id);
 	if (!palestraId) {
-		return { palestra: null, cooldown: null };
+		return { palestra: null, cooldown: null, timestamp: oraMs };
 	}
 
-	const oraMs = Date.now();
-	const dettaglio = await ottieniDettaglioPalestraServer(palestraId, oraMs);
-	if (!dettaglio) {
-		return { palestra: null, cooldown: null };
+	const palestra = await ottieniPalestraConMicroAreeServer(palestraId);
+	if (!palestra) {
+		return { palestra: null, cooldown: null, timestamp: oraMs };
 	}
 
 	const cooldown = locals.user
@@ -21,7 +24,8 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 		: null;
 
 	return {
-		palestra: dettaglio.palestra,
-		cooldown
+		palestra,
+		cooldown,
+		timestamp: oraMs
 	};
 };

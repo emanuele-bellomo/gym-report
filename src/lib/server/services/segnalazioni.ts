@@ -9,7 +9,7 @@ import {
 import {
 	calcolaAggiornamentoSettimana,
 	calcolaLivello,
-	calcolaNuovoTrustScore,
+	calcolaTrustScorePeer,
 	calcolaXP
 } from '#lib/domain/gamification.ts';
 import { verificaProssimita } from '#lib/domain/geofencing.ts';
@@ -698,6 +698,7 @@ export async function inviaSegnalazioneServer(params: {
 			const cutoffDate = new Date(oraMs - TTL_SEGNALAZIONE_MS);
 			const segnalazioniValideRows = await tx
 				.select({
+					idUtente: segnalazione.idUtente,
 					createdAt: segnalazione.createdAt,
 					ttlMinuti: segnalazione.ttlMinuti,
 					affollamento: segnalazione.affollamento,
@@ -708,16 +709,15 @@ export async function inviaSegnalazioneServer(params: {
 					and(eq(segnalazione.idPalestra, palestraRow.id), gte(segnalazione.createdAt, cutoffDate))
 				);
 
-			const cAgg =
-				calcolaIndiceAggregato(
-					segnalazioniValideRows.map((r) => ({
-						timestamp: r.createdAt.getTime(),
-						ttlMinuti: r.ttlMinuti,
-						affollamento: r.affollamento,
-						utenteTrustScore: r.utenteTrustScore
-					})),
-					oraMs
-				) ?? input.affollamento;
+			const segnalazioniValideDomain = segnalazioniValideRows.map((r) => ({
+				utenteId: r.idUtente,
+				timestamp: r.createdAt.getTime(),
+				ttlMinuti: r.ttlMinuti,
+				affollamento: r.affollamento,
+				utenteTrustScore: r.utenteTrustScore
+			}));
+
+			const cAgg = calcolaIndiceAggregato(segnalazioniValideDomain, oraMs) ?? input.affollamento;
 			const livelloAggregato = mappaLivello(cAgg);
 
 			await tx
@@ -752,8 +752,14 @@ export async function inviaSegnalazioneServer(params: {
 					}
 				});
 
-			// SD-02: Motore Gamification & Trust Score (alfa = 0.85)
-			const nuovoTrustScore = calcolaNuovoTrustScore(profilo.trustScore, input.affollamento, cAgg);
+			// SD-02: Motore Gamification & Trust Score (peer cross-validation senza self-bias, alfa = 0.85)
+			const { nuovoTrustScore } = calcolaTrustScorePeer(
+				profilo.trustScore,
+				input.affollamento,
+				params.userId,
+				segnalazioniValideDomain,
+				oraMs
+			);
 			const nuoviPuntiXp = profilo.puntiXp + dettaglioXP.xpTotali;
 			const nuovoLivello = calcolaLivello(nuoviPuntiXp);
 			const nuoveSegnalazioniTotali = profilo.segnalazioniTotali + 1;
