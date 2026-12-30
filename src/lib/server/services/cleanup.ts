@@ -157,6 +157,7 @@ export async function rimuoviSegnalazioniScadute(
 	oraMs = Date.now()
 ): Promise<EsitoCleanupSegnalazioni> {
 	const nowDate = new Date(oraMs);
+	const nowIso = nowDate.toISOString();
 	const cutoffDate = new Date(oraMs - TTL_SEGNALAZIONE_MS);
 
 	// 1. Individua segnalazioni scadute rispetto al proprio ttl_minuti
@@ -168,7 +169,7 @@ export async function rimuoviSegnalazioniScadute(
 		})
 		.from(segnalazione)
 		.where(
-			sql`${segnalazione.createdAt} + make_interval(mins => ${segnalazione.ttlMinuti}) <= ${nowDate}`
+			sql`${segnalazione.createdAt} + (${segnalazione.ttlMinuti}::integer * interval '1 minute') <= ${nowIso}::timestamptz`
 		);
 
 	// 2. Rimuove eventuali foto da Supabase Storage prima della transazione DB
@@ -233,7 +234,7 @@ export async function rimuoviSegnalazioniScadute(
 			.where(
 				and(
 					inArray(segnalazione.idPalestra, affectedIds),
-					sql`${segnalazione.createdAt} + make_interval(mins => ${segnalazione.ttlMinuti}) > ${nowDate}`
+					sql`${segnalazione.createdAt} + (${segnalazione.ttlMinuti}::integer * interval '1 minute') > ${nowIso}::timestamptz`
 				)
 			);
 
