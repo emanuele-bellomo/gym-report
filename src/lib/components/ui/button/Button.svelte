@@ -3,7 +3,7 @@
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 	import { cn } from '#lib/utils.ts';
 
-	type Variant = 'default' | 'secondary' | 'outline' | 'ghost' | 'destructive';
+	type Variant = 'default' | 'soft' | 'secondary' | 'outline' | 'ghost' | 'destructive';
 	type Size = 'default' | 'sm' | 'lg' | 'icon';
 
 	interface BaseProps {
@@ -29,6 +29,7 @@
 	const variantClasses: Record<Variant, string> = {
 		default:
 			'bg-brand text-brand-fg font-semibold hover:bg-brand-hover disabled:bg-surface-subtle disabled:text-ink-muted',
+		soft: 'border border-brand-soft-border bg-brand-soft text-brand-text font-semibold hover:border-brand-text/60 hover:bg-brand/25 disabled:opacity-50',
 		secondary:
 			'border border-border bg-surface text-ink font-semibold hover:border-border-strong hover:bg-surface-subtle disabled:opacity-50',
 		outline:
@@ -48,7 +49,7 @@
 
 	let classes = $derived(
 		cn(
-			'inline-flex items-center justify-center gap-2 whitespace-normal text-center leading-snug disabled:cursor-not-allowed',
+			'inline-flex items-center justify-center gap-2 whitespace-normal text-center leading-snug transition-colors disabled:cursor-not-allowed',
 			variantClasses[variant],
 			sizeClasses[size],
 			className

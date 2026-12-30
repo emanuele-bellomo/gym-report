@@ -5,7 +5,9 @@
 	import './layout.css';
 	import Brand from '#lib/components/Brand.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
+	import InstallPrompt from '#lib/components/InstallPrompt.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import { pwaStore } from '#lib/stores/pwa.svelte.ts';
 	import { appStore } from '#lib/stores/app.svelte.ts';
 	import { themeStore } from '#lib/stores/theme.svelte.ts';
 	import type { LayoutProps } from './$types';
@@ -55,9 +57,11 @@
 	onMount(() => {
 		const stopClock = appStore.avviaOrologio();
 		const stopTheme = themeStore.init();
+		const stopPwa = pwaStore.init();
 		return () => {
 			stopClock();
 			stopTheme();
+			stopPwa();
 		};
 	});
 </script>
@@ -65,9 +69,13 @@
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 	<link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
-	<link rel="apple-touch-icon" href="/favicon.png" />
+	<link rel="apple-touch-icon" href="/pwa-192.png" />
 	<title>Gym Report — Affollamento palestre in tempo reale</title>
 </svelte:head>
+
+{#if !isAuthRoute}
+	<InstallPrompt />
+{/if}
 
 {#if isAuthRoute}
 	{@render children()}

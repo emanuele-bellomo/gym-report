@@ -109,14 +109,10 @@
 			<Icon name="chevron" size={14} />
 		</Button>
 		<Button
-			variant={vicinaPerSegnalare ? 'default' : 'outline'}
+			variant={vicinaPerSegnalare ? 'default' : 'soft'}
 			size="sm"
 			href={segnalaHref}
-			class={`flex-1 ${
-				vicinaPerSegnalare
-					? ''
-					: 'border-brand-soft-border text-brand-text hover:bg-brand-soft hover:text-brand-text'
-			}`}
+			class="flex-1"
 		>
 			<Icon name="plus" size={14} />
 			Segnala

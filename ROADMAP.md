@@ -11,5 +11,7 @@
 - [x] Importare Database su TypeScript con Drizzle ORM
 - [ ] Implementare metodi backend TypeScript
 - [ ] Dati veri palestre Bari
+- [ ] Rendere l'app PWA
+- [ ] Pulsante X per poter rimuovere il banner (preferenza salvata tra i dati utente)
 
 #### Bug da risolvere
