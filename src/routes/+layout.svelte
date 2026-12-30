@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { fade } from 'svelte/transition';
+	import { beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import './layout.css';
 	import Brand from '#lib/components/Brand.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import InstallPrompt from '#lib/components/InstallPrompt.svelte';
+	import LoadingScreen from '#lib/components/LoadingScreen.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import { pwaStore } from '#lib/stores/pwa.svelte.ts';
 	import { appStore } from '#lib/stores/app.svelte.ts';
+	import { etichettaCaricamentoDaPercorso, loadingStore } from '#lib/stores/loading.svelte.ts';
 	import { themeStore } from '#lib/stores/theme.svelte.ts';
 	import type { LayoutProps } from './$types';
 
@@ -53,9 +57,56 @@
 		utente ? navItems.filter((item) => item.label !== 'Profilo') : navItems
 	);
 	let isProfiloActive = $derived(pathname.startsWith('/profilo'));
+	let isBusy = $derived(navigating.to !== null || loadingStore.isStreaming);
+	let currentLoadingLabel = $derived(
+		loadingStore.activeLabel ?? etichettaCaricamentoDaPercorso(navigating.to?.url.pathname)
+	);
+
+	let showLoadingOverlay = $state(false);
+	let displayedLoadingLabel = $state('Caricamento in corso…');
+	let overlayShown = false;
+	let shownAtMs = 0;
+	let showTimer: ReturnType<typeof setTimeout> | null = null;
+	let hideTimer: ReturnType<typeof setTimeout> | null = null;
+
+	beforeNavigate(() => {
+		loadingStore.markClientNavigated();
+	});
 
 	$effect(() => {
 		appStore.sincronizzaUtente(data.utente);
+	});
+
+	$effect(() => {
+		if (isBusy) {
+			displayedLoadingLabel = currentLoadingLabel;
+			if (hideTimer) {
+				clearTimeout(hideTimer);
+				hideTimer = null;
+			}
+			if (!overlayShown && !showTimer) {
+				showTimer = setTimeout(() => {
+					showTimer = null;
+					shownAtMs = Date.now();
+					overlayShown = true;
+					showLoadingOverlay = true;
+				}, 140);
+			}
+			return;
+		}
+
+		if (showTimer) {
+			clearTimeout(showTimer);
+			showTimer = null;
+		}
+		if (overlayShown && !hideTimer) {
+			const remaining = Math.max(0, 480 - (Date.now() - shownAtMs));
+			hideTimer = setTimeout(() => {
+				hideTimer = null;
+				overlayShown = false;
+				showLoadingOverlay = false;
+			}, remaining);
+		}
 	});
 
 	onMount(() => {
@@ -63,6 +114,8 @@
 		const stopTheme = themeStore.init();
 		const stopPwa = pwaStore.init();
 		return () => {
+			if (showTimer) clearTimeout(showTimer);
+			if (hideTimer) clearTimeout(hideTimer);
 			stopClock();
 			stopTheme();
 			stopPwa();
@@ -214,3 +267,9 @@
 		</div>
 	{/if}
 </div>
+
+{#if showLoadingOverlay}
+	<div transition:fade={{ duration: 180 }} class="fixed inset-0 z-50">
+		<LoadingScreen label={displayedLoadingLabel} fullscreen />
+	</div>
+{/if}

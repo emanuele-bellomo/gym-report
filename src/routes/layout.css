@@ -98,6 +98,21 @@
 	--radius-card: 14px;
 	--radius-control: 10px;
 	--chart-gridline: #e2e8f0;
+
+	/* Loading Screen ECG */
+	--ecg-backdrop: rgb(245 246 248 / 0.96);
+	--ecg-grid: rgb(37 99 235 / 0.06);
+	--ecg-aura: rgb(37 99 235 / 0.12);
+	--ecg-frame-bg: #ffffff;
+	--ecg-frame-border: rgb(37 99 235 / 0.22);
+	--ecg-frame-shadow: 0 18px 42px rgb(37 99 235 / 0.14), 0 2px 8px rgb(17 24 39 / 0.06);
+	--ecg-track: rgb(37 99 235 / 0.15);
+	--ecg-line-start: #1d4ed8;
+	--ecg-line-mid: #2563eb;
+	--ecg-line-end: #3b82f6;
+	--ecg-glow: rgb(37 99 235 / 0.45);
+	--ecg-tip: #60a5fa;
+	--ecg-ring: rgb(37 99 235 / 0.35);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -187,6 +202,20 @@
 		--shadow-card: 0 1px 2px rgb(0 0 0 / 0.28);
 		--shadow-elevated: 0 14px 32px rgb(0 0 0 / 0.45);
 		--chart-gridline: #2a2f37;
+
+		--ecg-backdrop: rgb(17 19 21 / 0.96);
+		--ecg-grid: rgb(96 165 250 / 0.065);
+		--ecg-aura: rgb(37 99 235 / 0.22);
+		--ecg-frame-bg: #181b1f;
+		--ecg-frame-border: rgb(96 165 250 / 0.3);
+		--ecg-frame-shadow: 0 20px 48px rgb(37 99 235 / 0.24), 0 4px 12px rgb(0 0 0 / 0.45);
+		--ecg-track: rgb(96 165 250 / 0.18);
+		--ecg-line-start: #2563eb;
+		--ecg-line-mid: #3b82f6;
+		--ecg-line-end: #93c5fd;
+		--ecg-glow: rgb(59 130 246 / 0.65);
+		--ecg-tip: #dbeafe;
+		--ecg-ring: rgb(96 165 250 / 0.42);
 	}
 }
 
@@ -276,6 +305,20 @@
 	--shadow-card: 0 1px 2px rgb(0 0 0 / 0.28);
 	--shadow-elevated: 0 14px 32px rgb(0 0 0 / 0.45);
 	--chart-gridline: #2a2f37;
+
+	--ecg-backdrop: rgb(17 19 21 / 0.96);
+	--ecg-grid: rgb(96 165 250 / 0.065);
+	--ecg-aura: rgb(37 99 235 / 0.22);
+	--ecg-frame-bg: #181b1f;
+	--ecg-frame-border: rgb(96 165 250 / 0.3);
+	--ecg-frame-shadow: 0 20px 48px rgb(37 99 235 / 0.24), 0 4px 12px rgb(0 0 0 / 0.45);
+	--ecg-track: rgb(96 165 250 / 0.18);
+	--ecg-line-start: #2563eb;
+	--ecg-line-mid: #3b82f6;
+	--ecg-line-end: #93c5fd;
+	--ecg-glow: rgb(59 130 246 / 0.65);
+	--ecg-tip: #dbeafe;
+	--ecg-ring: rgb(96 165 250 / 0.42);
 }
 
 @theme inline {
