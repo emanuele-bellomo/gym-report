@@ -19,17 +19,18 @@
 	import { appStore } from '#lib/stores/app.svelte.ts';
 	import type { TipoMicroArea } from '#lib/types/domain.ts';
 	import { formatDateTime, formatTempoTrascorso } from '#lib/utils.ts';
+	import type { PageProps } from './$types';
 
-	let palestraId = $derived(decodeURIComponent(page.params.id ?? ''));
-	let palestra = $derived(appStore.ottieniPalestra(palestraId));
-	let stato = $derived(palestra ? appStore.ottieniStatoLive(palestra) : null);
-	let storicoSegnalazioni = $derived(
-		palestra ? appStore.ottieniSegnalazioniPalestra(palestra.id) : []
-	);
+	let { data }: PageProps = $props();
+
+	let palestra = $derived(data.dettaglio?.palestra ?? null);
+	let stato = $derived(data.dettaglio?.stato ?? null);
+	let storicoSegnalazioni = $derived(data.dettaglio?.segnalazioniRecenti ?? []);
+	let storicoFasce = $derived(data.dettaglio?.storico ?? []);
 	let preferita = $derived(palestra ? appStore.isPreferita(palestra.id) : false);
 	let appenaInviata = $derived(page.url.searchParams.get('inviata') === '1');
 	let ricompensa = $derived(
-		appenaInviata && appStore.ultimaRicompensa?.palestraId === palestraId
+		appenaInviata && palestra && appStore.ultimaRicompensa?.palestraId === palestra.id
 			? appStore.ultimaRicompensa
 			: null
 	);
@@ -43,12 +44,6 @@
 		if (tipo === 'SALE_CORSI') return 'users';
 		if (tipo === 'SPOGLIATOI') return 'locker';
 		return 'dumbbell';
-	}
-
-	function etichettaSorgente(sorgente: 'sessione' | 'gps_simulato' | 'demo' | undefined) {
-		if (sorgente === 'gps_simulato') return 'GPS simulato';
-		if (sorgente === 'sessione') return 'Report verificato';
-		return 'Dato dimostrativo';
 	}
 </script>
 
@@ -143,8 +138,8 @@
 				<p class="mt-3 text-xs leading-5 text-ink-muted tabular-nums sm:text-sm">
 					{formatTempoTrascorso(stato.ultimoAggiornamento, appStore.oraMs)} ·
 					{stato.segnalazioniValideCount}
-					{stato.segnalazioniValideCount === 1 ? 'segnalazione attiva' : 'segnalazioni attive'} ·
-					{etichettaSorgente(stato.sorgenteRecente)} · Validità {TTL_SEGNALAZIONE_MINUTI} min
+					{stato.segnalazioniValideCount === 1 ? 'segnalazione attiva' : 'segnalazioni attive'} · Report
+					verificato · Validità {TTL_SEGNALAZIONE_MINUTI} min
 				</p>
 				<p class="mt-1 text-xs text-ink-muted">
 					Media ponderata: i report più recenti (peso dimezzato ogni {EMIVITA_MINUTI} min) e degli utenti
@@ -226,11 +221,7 @@
 			</Card>
 		</div>
 
-		<CrowdTrendChart
-			oraMs={appStore.oraMs}
-			ottieniFasce={(giorno: number) => appStore.ottieniStorico(palestra.id, giorno)}
-			isDemo={palestra.id.startsWith('demo:')}
-		/>
+		<CrowdTrendChart oraMs={appStore.oraMs} storico={storicoFasce} />
 
 		<Card class="mt-4 p-5 sm:p-6">
 			<h2 class="text-lg font-bold tracking-[-0.015em] text-ink">Segnalazioni recenti</h2>
@@ -246,7 +237,7 @@
 								<div>
 									<p class="text-sm font-semibold text-ink">{formatDateTime(s.timestamp)}</p>
 									<p class="mt-0.5 text-xs text-ink-muted">
-										{etichettaSorgente(s.sorgente)} ·
+										Report verificato ·
 										<span class={attiva ? 'font-semibold text-success-text' : ''}>
 											{attiva ? 'Attiva nel calcolo' : 'Scaduta (>120 min)'}
 										</span>

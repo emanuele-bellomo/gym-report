@@ -74,6 +74,84 @@ export function calcolaLivello(puntiXP: number): number {
 	return Math.floor(Math.max(0, puntiXP) / XP_PER_LIVELLO) + 1;
 }
 
+export function settimanaAttivaIso(oraMs: number): string {
+	return new Date(italySlot(oraMs).monday).toISOString().slice(0, 10);
+}
+
+/** Normalizza streak e contatore settimanale salvati su DB rispetto alla settimana ISO corrente (ora italiana). */
+export function normalizzaStreakPerLettura(
+	input: {
+		ultimaSettimanaAttiva: string | null;
+		streakSettimanale: number;
+		segnalazioniSettimana: number;
+	},
+	oraMs: number
+): { streakSettimanale: number; segnalazioniSettimana: number } {
+	if (!input.ultimaSettimanaAttiva) {
+		return { streakSettimanale: 0, segnalazioniSettimana: 0 };
+	}
+
+	const currentMondayMs = italySlot(oraMs).monday;
+	const currentMondayIso = new Date(currentMondayMs).toISOString().slice(0, 10);
+	const prevMondayIso = new Date(currentMondayMs - WEEK_MS).toISOString().slice(0, 10);
+
+	if (input.ultimaSettimanaAttiva === currentMondayIso) {
+		return {
+			streakSettimanale: input.streakSettimanale,
+			segnalazioniSettimana: input.segnalazioniSettimana
+		};
+	}
+
+	if (input.ultimaSettimanaAttiva === prevMondayIso) {
+		return {
+			streakSettimanale: input.streakSettimanale,
+			segnalazioniSettimana: 0
+		};
+	}
+
+	return { streakSettimanale: 0, segnalazioniSettimana: 0 };
+}
+
+/** Calcola i nuovi contatori settimanali e streak quando l'utente invia una segnalazione valida. */
+export function calcolaAggiornamentoSettimana(
+	input: {
+		ultimaSettimanaAttiva: string | null;
+		streakSettimanale: number;
+		segnalazioniSettimana: number;
+	},
+	oraMs: number
+): {
+	ultimaSettimanaAttiva: string;
+	streakSettimanale: number;
+	segnalazioniSettimana: number;
+} {
+	const currentMondayMs = italySlot(oraMs).monday;
+	const currentMondayIso = new Date(currentMondayMs).toISOString().slice(0, 10);
+	const prevMondayIso = new Date(currentMondayMs - WEEK_MS).toISOString().slice(0, 10);
+
+	if (input.ultimaSettimanaAttiva === currentMondayIso) {
+		return {
+			ultimaSettimanaAttiva: currentMondayIso,
+			streakSettimanale: Math.max(1, input.streakSettimanale),
+			segnalazioniSettimana: input.segnalazioniSettimana + 1
+		};
+	}
+
+	if (input.ultimaSettimanaAttiva === prevMondayIso) {
+		return {
+			ultimaSettimanaAttiva: currentMondayIso,
+			streakSettimanale: input.streakSettimanale + 1,
+			segnalazioniSettimana: 1
+		};
+	}
+
+	return {
+		ultimaSettimanaAttiva: currentMondayIso,
+		streakSettimanale: 1,
+		segnalazioniSettimana: 1
+	};
+}
+
 export function calcolaStreakSettimanale(
 	segnalazioni: readonly Pick<Segnalazione, 'timestamp'>[],
 	oraMs: number

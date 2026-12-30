@@ -1,14 +1,18 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import loginImage from '#lib/assets/login.webp';
 	import loginMobileImage from '#lib/assets/login_mobile.webp';
+	import { authClient, traduciErroreAuth } from '#lib/auth-client.ts';
 	import Brand from '#lib/components/Brand.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import Button from '#lib/components/ui/button/Button.svelte';
 	import { appStore } from '#lib/stores/app.svelte.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	let isRegister = $state(false);
 	let username = $state('');
@@ -25,7 +29,7 @@
 	let emailInput: HTMLInputElement | undefined = $state();
 	let passwordInput: HTMLInputElement | undefined = $state();
 
-	let utente = $derived(appStore.utente);
+	let utente = $derived(data.utente);
 
 	let redirectTo = $derived.by(() => {
 		const target = page.url.searchParams.get('redirect');
@@ -49,8 +53,8 @@
 			if (!u) {
 				usernameError = 'Inserisci uno username.';
 				firstInvalid ??= usernameInput;
-			} else if (!/^[\p{L}\p{N}_.-]{3,24}$/u.test(u)) {
-				usernameError = 'Usa 3–24 caratteri (lettere, numeri, . _ -).';
+			} else if (!/^[\p{L}\p{N}_.-]{3,30}$/u.test(u)) {
+				usernameError = 'Usa 3–30 caratteri (lettere, numeri, . _ -).';
 				firstInvalid ??= usernameInput;
 			}
 		}
@@ -83,25 +87,63 @@
 		event.preventDefault();
 		if (!validateFields()) return;
 		busy = true;
+		error = '';
+
 		try {
-			const res = isRegister
-				? await appStore.registra(email, username, password)
-				: await appStore.accedi(email, password);
-			if (!res.ok) {
-				error = res.errore ?? 'Impossibile completare l’operazione.';
-				return;
+			const emailNorm = email.trim().toLowerCase();
+			if (isRegister) {
+				const usernameNorm = username.trim();
+				const res = await authClient.signUp.email({
+					email: emailNorm,
+					password,
+					name: usernameNorm
+				});
+				if (res.error) {
+					error = traduciErroreAuth(res.error, 'Impossibile completare la registrazione.');
+					return;
+				}
+				await invalidateAll();
+				appStore.mostraToast('Account creato · 0 XP · Trust Score 0,50');
+			} else {
+				const res = await authClient.signIn.email({
+					email: emailNorm,
+					password
+				});
+				if (res.error) {
+					error = traduciErroreAuth(res.error, 'Credenziali non valide.');
+					return;
+				}
+				await invalidateAll();
+				const nome = res.data?.user?.name;
+				appStore.mostraToast(nome ? `Bentornato, ${nome}.` : 'Accesso effettuato.');
 			}
+
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			await goto(redirectTo);
+		} catch {
+			error = 'Errore di connessione. Riprova tra qualche istante.';
 		} finally {
 			busy = false;
 		}
 	}
 
-	async function enterDemo() {
-		appStore.accediDemo();
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		await goto(redirectTo);
+	async function handleSignOut() {
+		busy = true;
+		error = '';
+		try {
+			const res = await authClient.signOut();
+			if (res.error) {
+				error = traduciErroreAuth(res.error, 'Impossibile effettuare la disconnessione.');
+				return;
+			}
+			appStore.pulisciSessioneLocale();
+			await invalidateAll();
+			appStore.mostraToast('Disconnessione effettuata.');
+		} catch {
+			error = 'Errore di connessione durante la disconnessione.';
+		} finally {
+			busy = false;
+		}
 	}
 </script>
 
@@ -149,6 +191,14 @@
 				<p class="mt-2 mb-5 text-sm leading-6 text-ink-muted">
 					Hai già effettuato l’accesso come <strong class="text-ink">@{utente.username}</strong>.
 				</p>
+				{#if error}
+					<p
+						role="alert"
+						class="mb-4 rounded-(--radius-control) border border-danger-border bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger-text"
+					>
+						{error}
+					</p>
+				{/if}
 				<div class="grid gap-2.5">
 					<Button size="lg" href={redirectTo} class="w-full">
 						Continua
@@ -157,11 +207,12 @@
 					<Button
 						variant="secondary"
 						size="lg"
+						disabled={busy}
 						class="w-full"
-						onclick={() => appStore.disconnetti()}
+						onclick={handleSignOut}
 					>
 						<Icon name="logout" size={16} />
-						Cambia account
+						{busy ? 'Disconnessione…' : 'Cambia account'}
 					</Button>
 				</div>
 			{:else}
@@ -183,9 +234,9 @@
 								bind:this={usernameInput}
 								bind:value={username}
 								name="username"
-								maxlength={24}
+								maxlength={30}
 								autocomplete="username"
-								placeholder="es. AtletaMilano"
+								placeholder="es. AtletaBari"
 								aria-invalid={Boolean(usernameError)}
 								aria-describedby={usernameError ? 'username-error' : 'username-hint'}
 								oninput={() => (usernameError = '')}
@@ -199,7 +250,7 @@
 								</p>
 							{:else}
 								<p id="username-hint" class="text-xs text-ink-muted">
-									3–24 caratteri (lettere, numeri, . _ -).
+									3–30 caratteri (lettere, numeri, . _ -).
 								</p>
 							{/if}
 						</div>
@@ -285,25 +336,18 @@
 
 				<div class="my-5 flex items-center gap-3 text-xs font-medium text-ink-muted">
 					<span class="h-px flex-1 bg-border-subtle"></span>
-					Accesso dimostrativo
+					Oppure
 					<span class="h-px flex-1 bg-border-subtle"></span>
 				</div>
 
-				<div class="grid gap-2.5">
-					<Button variant="secondary" size="lg" disabled={busy} class="w-full" onclick={enterDemo}>
-						<Icon name="bolt" size={17} class="shrink-0 text-brand-text" />
-						<span>Entra con profilo demo (@AtletaDemo)</span>
-					</Button>
-
-					<Button variant="outline" size="lg" href={guestHref} class="w-full">
-						<span>
-							{guestHref.startsWith('/palestre/')
-								? 'Torna alla palestra come ospite'
-								: 'Continua come ospite'}
-						</span>
-						<Icon name="right" size={16} class="shrink-0" />
-					</Button>
-				</div>
+				<Button variant="outline" size="lg" href={guestHref} class="w-full">
+					<span>
+						{guestHref.startsWith('/palestre/')
+							? 'Torna alla palestra come ospite'
+							: 'Continua come ospite'}
+					</span>
+					<Icon name="right" size={16} class="shrink-0" />
+				</Button>
 
 				<div class="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-sm">
 					<span class="text-ink-muted">

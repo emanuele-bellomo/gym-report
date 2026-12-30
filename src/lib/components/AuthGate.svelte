@@ -2,7 +2,6 @@
 	import Button from './ui/button/Button.svelte';
 	import Card from './ui/card/Card.svelte';
 	import Icon from './Icon.svelte';
-	import { appStore } from '#lib/stores/app.svelte.ts';
 
 	interface Props {
 		title: string;
@@ -20,10 +19,6 @@
 		<Button size="lg" href={`/accedi?redirect=${encodeURIComponent(redirectTo)}`}>
 			Accedi o registrati
 			<Icon name="right" size={16} />
-		</Button>
-		<Button variant="secondary" size="lg" onclick={() => appStore.accediDemo()}>
-			<Icon name="bolt" size={16} class="text-brand-text" />
-			Usa profilo demo
 		</Button>
 	</div>
 </Card>

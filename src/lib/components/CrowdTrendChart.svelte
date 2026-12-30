@@ -8,18 +8,21 @@
 
 	interface Props {
 		oraMs: number;
-		ottieniFasce: (giornoSettimana: number) => FasciaStorica[];
-		isDemo?: boolean;
+		storico: readonly FasciaStorica[];
 	}
 
-	let { oraMs, ottieniFasce, isDemo = false }: Props = $props();
+	let { oraMs, storico }: Props = $props();
 
 	const uid = $props.id();
 	let currentSlot = $derived(italySlot(oraMs));
 	let giornoSelezionato = $state(italySlot(Date.now()).day);
 	let oraIspezionata = $state<number | null>(null);
 
-	let fasce = $derived(ottieniFasce(giornoSelezionato));
+	let fasce = $derived(
+		storico
+			.filter((f) => f.giornoSettimana === giornoSelezionato)
+			.sort((a, b) => a.oraInizio - b.oraInizio)
+	);
 	let oraAttiva = $derived(
 		oraIspezionata ?? (giornoSelezionato === currentSlot.day ? currentSlot.hour : 18)
 	);
@@ -77,9 +80,7 @@
 			<h2 id="trend-title" class="text-lg font-bold tracking-[-0.015em] text-ink">
 				Storico affluenza oraria
 			</h2>
-			<p class="mt-0.5 text-sm text-ink-muted">
-				Affluenza media per fascia oraria · Ora italiana{isDemo ? ' · Storico dimostrativo' : ''}
-			</p>
+			<p class="mt-0.5 text-sm text-ink-muted">Affluenza media per fascia oraria · Ora italiana</p>
 		</div>
 		<div class="flex items-center gap-1.5">
 			<button

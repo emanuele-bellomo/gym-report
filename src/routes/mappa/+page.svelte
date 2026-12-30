@@ -11,6 +11,7 @@
 		LIVELLO_META_MAP,
 		RAGGIO_RICERCA_KM
 	} from '#lib/domain/constants.ts';
+	import { filtraEOrdinaPalestre } from '#lib/domain/ricerca.ts';
 	import { richiediCoordinateGPS } from '#lib/services/gps.ts';
 	import { appStore } from '#lib/stores/app.svelte.ts';
 	import { formatKm, formatTempoTrascorso } from '#lib/utils.ts';
@@ -21,6 +22,9 @@
 		LocalitaRicerca,
 		Palestra
 	} from '#lib/types/domain.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	let searchInput: HTMLInputElement | undefined = $state();
 	let query = $state('');
@@ -31,18 +35,21 @@
 	let filtroLivello = $state<LivelloAffollamento | 'TUTTE'>('TUTTE');
 	let selectedGymId = $state<string | null>(null);
 
+	let palestreCatalogo = $derived(data.risultati.map((r) => r.palestra));
+
 	let placeLabel = $derived(
 		localita?.kind === 'municipality' ? `${localita.name} (${localita.province})` : localita?.name
 	);
 
 	let risultati = $derived(
-		appStore.cercaPalestre({
+		filtraEOrdinaPalestre(data.risultati, {
 			query,
 			localita,
 			posizione,
 			raggioKm: RAGGIO_RICERCA_KM,
 			filtroLivello,
-			ordinamento: posizione ? 'piu-vicine' : 'consigliate'
+			ordinamento: posizione ? 'piu-vicine' : 'consigliate',
+			preferitiIds: appStore.preferitiIds
 		})
 	);
 
@@ -139,6 +146,7 @@
 	<div class="mt-3.5 flex items-center gap-2">
 		<PlaceSearch
 			bind:query
+			palestre={palestreCatalogo}
 			bind:inputEl={searchInput}
 			onSelectGym={handleSelectGymFromSearch}
 			onSelectMunicipality={handleSelectMunicipality}

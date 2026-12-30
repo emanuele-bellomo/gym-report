@@ -40,7 +40,7 @@ export interface Segnalazione {
 	fotoUrl?: string;
 	ttlMinuti: number;
 	xpOttenuti?: number;
-	sorgente: 'sessione' | 'gps_simulato' | 'demo';
+	sorgente: 'sessione';
 }
 
 export interface FasciaStorica {
@@ -84,6 +84,7 @@ export interface UtenteRegistrato {
 	livello: number;
 	streakSettimanale: number;
 	segnalazioniSettimana: number;
+	segnalazioniTotali: number;
 	badgeIds: string[];
 	notificheAttive: boolean;
 }
@@ -114,7 +115,6 @@ export interface NuovaSegnalazioneInput {
 	clima?: ParametriMicroclima;
 	note?: string;
 	fotoUrl?: string;
-	gpsSimulato?: boolean;
 }
 
 export interface EsitoRicompense {
@@ -127,11 +127,21 @@ export interface EsitoRicompense {
 export interface EsitoSegnalazione {
 	successo: boolean;
 	messaggio: string;
-	codiceErrore?: 'NON_AUTENTICATO' | 'RATE_LIMIT' | 'FUORI_RAGGIO' | 'MODERAZIONE' | 'VALIDAZIONE';
+	codiceErrore?:
+		| 'NON_AUTENTICATO'
+		| 'RATE_LIMIT'
+		| 'FUORI_RAGGIO'
+		| 'MODERAZIONE'
+		| 'VALIDAZIONE'
+		| 'NON_TROVATA'
+		| 'ERRORE_SERVER';
+	cooldownResiduoMs?: number;
+	distanzaMetri?: number;
 	segnalazione?: Segnalazione;
 	indiceAggregato?: number;
 	livelloAggregato?: LivelloAffollamento;
 	ricompense?: EsitoRicompense;
+	utente?: UtenteRegistrato;
 }
 
 export interface ComuneISTAT {

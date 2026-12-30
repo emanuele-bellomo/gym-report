@@ -11,7 +11,14 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	{
-		ignores: ['figma_make_code/**', 'docs/**', 'src/lib/data/istat-municipalities.json']
+		ignores: [
+			'.agents/**',
+			'.codex/**',
+			'.impeccable/**',
+			'figma_make_code/**',
+			'docs/**',
+			'src/lib/data/istat-municipalities.json'
+		]
 	},
 	js.configs.recommended,
 	ts.configs.recommendedTypeChecked,

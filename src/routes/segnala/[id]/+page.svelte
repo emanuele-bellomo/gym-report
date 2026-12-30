@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { onDestroy } from 'svelte';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import AuthGate from '#lib/components/AuthGate.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -21,18 +21,23 @@
 	import { calcolaXP, motivoModerazioneNote } from '#lib/domain/gamification.ts';
 	import { verificaProssimita } from '#lib/domain/geofencing.ts';
 	import { richiediCoordinateGPS } from '#lib/services/gps.ts';
+	import { comprimiImmagineClient } from '#lib/services/image.ts';
 	import { appStore } from '#lib/stores/app.svelte.ts';
 	import type {
 		CoordinateGPS,
+		EsitoSegnalazione,
 		LivelloAffollamento,
 		ParametriMicroclima,
 		TipoMicroArea,
 		ValutazioneMicroArea
 	} from '#lib/types/domain.ts';
+	import type { PageProps } from './$types';
 
-	let palestraId = $derived(decodeURIComponent(page.params.id ?? ''));
-	let palestra = $derived(appStore.ottieniPalestra(palestraId));
-	let utente = $derived(appStore.utente);
+	let { data }: PageProps = $props();
+
+	let palestra = $derived(data.palestra);
+	let palestraId = $derived(palestra?.id ?? '');
+	let utente = $derived(data.utente);
 
 	let affollamento = $state<number | null>(null);
 	let microAreaStati = $state<Record<TipoMicroArea, LivelloAffollamento | ''>>({
@@ -47,21 +52,24 @@
 		rumore: 0
 	});
 	let note = $state('');
-	let fotoUrl = $state('');
+	let fotoBlob = $state<Blob | null>(null);
+	let fotoPreviewUrl = $state('');
 	let fotoNome = $state('');
+	let fotoInfoSize = $state('');
 	let fotoPending = $state(false);
 	let fotoApprovata = $state(false);
 	let dettagliAperti = $state(false);
 	let affinaAperto = $state(false);
 	let bozzaRipristinata = $state(false);
-	let demoGpsAperto = $state(false);
+	let submitting = $state(false);
+	let cooldownOverrideUntil = $state<number | null>(null);
 	let fileInput: HTMLInputElement | undefined = $state();
 	let fotoConsentInput: HTMLInputElement | undefined = $state();
 	let crowdSection: HTMLFieldSetElement | undefined = $state();
 	let gpsSection: HTMLDivElement | undefined = $state();
 	let noteInput: HTMLTextAreaElement | undefined = $state();
 
-	type GpsStatus = 'idle' | 'checking' | 'ok' | 'demo' | 'error';
+	type GpsStatus = 'idle' | 'checking' | 'ok' | 'error';
 	let gpsStatus = $state<GpsStatus>('idle');
 	let gpsMessage = $state('');
 	let gpsCoord = $state<CoordinateGPS | null>(null);
@@ -73,9 +81,16 @@
 	let formError = $state('');
 	let loadedDraftFor = $state('');
 
+	onDestroy(() => {
+		if (fotoPreviewUrl) {
+			URL.revokeObjectURL(fotoPreviewUrl);
+		}
+	});
+
 	$effect(() => {
 		if (!palestraId || loadedDraftFor === palestraId) return;
 		loadedDraftFor = palestraId;
+		cooldownOverrideUntil = null;
 		const bozza = appStore.leggiBozzaSegnalazione(palestraId);
 		if (bozza) {
 			const hasContent =
@@ -112,11 +127,14 @@
 		});
 	});
 
-	let cooldownMs = $derived(palestra ? appStore.cooldownResiduoMs(palestra.id) : 0);
+	let cooldownUntil = $derived(
+		cooldownOverrideUntil ?? data.cooldown?.prossimoInvioDisponibileIl ?? null
+	);
+	let cooldownMs = $derived(cooldownUntil ? Math.max(0, cooldownUntil - appStore.oraMs) : 0);
 	let livelloSelezionato = $derived(affollamento !== null ? mappaLivello(affollamento) : null);
 	let motivoNota = $derived(motivoModerazioneNote(note));
 	let noteNonConsentite = $derived(Boolean(motivoNota));
-	let gpsVerificato = $derived((gpsStatus === 'ok' || gpsStatus === 'demo') && Boolean(gpsCoord));
+	let gpsVerificato = $derived(gpsStatus === 'ok' && Boolean(gpsCoord));
 
 	let valutazioniMicroAree = $derived.by<ValutazioneMicroArea[]>(() => {
 		if (!palestra) return [];
@@ -139,7 +157,7 @@
 			microAree: valutazioniMicroAree,
 			clima: parametriClima,
 			note,
-			fotoUrl: fotoUrl || undefined
+			fotoUrl: fotoBlob ? 'allegata' : undefined
 		})
 	);
 
@@ -151,6 +169,13 @@
 			`validità ${TTL_SEGNALAZIONE_MINUTI} min`
 		].join(' · ')
 	);
+
+	function formatSizeKb(bytes: number): string {
+		if (bytes < 1024 * 1024) {
+			return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+		}
+		return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+	}
 
 	function azzeraBozza() {
 		affollamento = null;
@@ -212,75 +237,50 @@
 		gpsMessage = `Posizione verificata (${gpsDistanza} m dalla struttura, entro ${SOGLIA_GEOFENCING_METRI} m).`;
 	}
 
-	function simulaPosizione(esito: 'near' | 'far' | 'unavailable') {
-		if (!palestra) return;
-		gpsError = '';
-		formError = '';
-		if (esito === 'near') {
-			const coord: CoordinateGPS = {
-				latitudine: palestra.latitudine + 0.00025,
-				longitudine: palestra.longitudine + 0.0002
-			};
-			const geo = verificaProssimita(coord.latitudine, coord.longitudine, {
-				latitudine: palestra.latitudine,
-				longitudine: palestra.longitudine
-			});
-			gpsCoord = coord;
-			gpsDistanza = Math.round(geo.distanzaMetri);
-			gpsStatus = 'demo';
-			gpsMessage = `Posizione dimostrativa verificata (${gpsDistanza} m dalla palestra, entro ${SOGLIA_GEOFENCING_METRI} m).`;
-		} else if (esito === 'far') {
-			gpsCoord = null;
-			gpsDistanza = 155;
-			gpsStatus = 'error';
-			gpsMessage = `Simulazione: distanza di 155 m dalla palestra, oltre il limite di ${SOGLIA_GEOFENCING_METRI} m.`;
-		} else {
-			gpsCoord = null;
-			gpsDistanza = null;
-			gpsStatus = 'error';
-			gpsMessage =
-				'Simulazione: GPS non disponibile. L’invio resta bloccato, ma puoi continuare a consultare le palestre.';
-		}
-	}
-
-	function handlePhotoChange(event: Event) {
+	async function handlePhotoChange(event: Event) {
 		const target = event.currentTarget as HTMLInputElement;
 		const file = target.files?.[0];
-		fotoUrl = '';
+
+		if (fotoPreviewUrl) {
+			URL.revokeObjectURL(fotoPreviewUrl);
+		}
+		fotoBlob = null;
+		fotoPreviewUrl = '';
 		fotoNome = '';
+		fotoInfoSize = '';
 		fotoApprovata = false;
 		fotoPending = false;
 		fotoError = '';
+
 		if (!file) return;
 
-		if (
-			!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-			file.size > 5 * 1024 * 1024
-		) {
-			fotoError = 'Formato foto non valido: usa JPEG, PNG o WebP fino a 5 MB.';
+		fotoPending = true;
+		const esito = await comprimiImmagineClient(file);
+		fotoPending = false;
+
+		if (!esito.ok) {
+			fotoError = esito.errore;
 			target.value = '';
 			return;
 		}
 
-		fotoNome = file.name;
-		fotoPending = true;
-		const reader = new FileReader();
-		reader.onload = () => {
-			if (typeof reader.result === 'string') {
-				fotoUrl = reader.result;
-			}
-			fotoPending = false;
-		};
-		reader.onerror = () => {
-			fotoError = 'Impossibile leggere il file selezionato.';
-			fotoPending = false;
-		};
-		reader.readAsDataURL(file);
+		fotoBlob = esito.blob;
+		fotoPreviewUrl = esito.previewUrl;
+		fotoNome = esito.filename;
+		fotoInfoSize =
+			esito.dimensioneFinale < esito.dimensioneOriginale
+				? `ottimizzata da ${formatSizeKb(esito.dimensioneOriginale)} a ${formatSizeKb(esito.dimensioneFinale)}`
+				: formatSizeKb(esito.dimensioneFinale);
 	}
 
 	function rimuoviFoto() {
-		fotoUrl = '';
+		if (fotoPreviewUrl) {
+			URL.revokeObjectURL(fotoPreviewUrl);
+		}
+		fotoBlob = null;
+		fotoPreviewUrl = '';
 		fotoNome = '';
+		fotoInfoSize = '';
 		fotoApprovata = false;
 		fotoError = '';
 		if (fileInput) {
@@ -290,7 +290,7 @@
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
-		if (!palestra || !utente) return;
+		if (!palestra || !utente || submitting) return;
 
 		crowdError = '';
 		gpsError = '';
@@ -324,10 +324,10 @@
 		}
 		if (fotoPending) {
 			dettagliAperti = true;
-			fotoError = 'Attendi il completamento del caricamento foto.';
+			fotoError = 'Attendi il completamento dell’ottimizzazione foto.';
 			return;
 		}
-		if (fotoUrl && !fotoApprovata) {
+		if (fotoBlob && !fotoApprovata) {
 			dettagliAperti = true;
 			fotoError = 'Conferma che la foto rispetta la privacy degli altri frequentatori.';
 			requestAnimationFrame(() => {
@@ -337,25 +337,86 @@
 			return;
 		}
 
-		const esito = appStore.inviaSegnalazione({
-			palestraId: palestra.id,
-			latU: gpsCoord.latitudine,
-			lonU: gpsCoord.longitudine,
-			affollamento,
-			microAree: valutazioniMicroAree,
-			clima: parametriClima,
-			note: note.trim() || undefined,
-			fotoUrl: fotoUrl || undefined,
-			gpsSimulato: gpsStatus === 'demo'
-		});
+		submitting = true;
+		try {
+			const formData = new FormData();
+			formData.set(
+				'payload',
+				JSON.stringify({
+					palestraId: palestra.id,
+					latU: gpsCoord.latitudine,
+					lonU: gpsCoord.longitudine,
+					affollamento,
+					microAree: valutazioniMicroAree,
+					clima: parametriClima,
+					note: note.trim() || undefined
+				})
+			);
+			if (fotoBlob) {
+				formData.set('foto', fotoBlob, fotoNome || 'segnalazione.webp');
+				formData.set('fotoConsensoPrivacy', fotoApprovata ? 'true' : 'false');
+			}
 
-		if (!esito.successo) {
-			formError = esito.messaggio;
-			return;
+			const response = await fetch('/api/segnalazioni', {
+				method: 'POST',
+				body: formData
+			});
+
+			const esito = (await response.json().catch(() => null)) as EsitoSegnalazione | null;
+
+			if (!response.ok || !esito?.successo) {
+				const messaggio =
+					esito?.messaggio ?? 'Impossibile inviare la segnalazione in questo momento.';
+
+				if (esito?.codiceErrore === 'RATE_LIMIT' && esito.cooldownResiduoMs) {
+					cooldownOverrideUntil = Date.now() + esito.cooldownResiduoMs;
+				} else if (esito?.codiceErrore === 'FUORI_RAGGIO') {
+					gpsStatus = 'error';
+					gpsDistanza = esito.distanzaMetri ?? gpsDistanza;
+					gpsMessage = messaggio;
+					gpsError = messaggio;
+					gpsSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				} else if (esito?.codiceErrore === 'MODERAZIONE') {
+					dettagliAperti = true;
+				}
+
+				formError = messaggio;
+				return;
+			}
+
+			if (esito.utente) {
+				appStore.sincronizzaUtente(esito.utente);
+			}
+
+			if (esito.segnalazione && esito.ricompense) {
+				const badgeNomi = esito.ricompense.nuoviBadge.map((b) => b.nome);
+				appStore.registraRicompensa(esito.segnalazione.id, {
+					palestraId: palestra.id,
+					palestraNome: palestra.nome,
+					xpOttenuti: esito.ricompense.xpOttenuti,
+					nuovoTrustScore: esito.ricompense.nuovoTrustScore,
+					nuovoLivello: esito.ricompense.nuovoLivello,
+					nuoviBadge: badgeNomi
+				});
+
+				if (utente.notificheAttive) {
+					const badgeSuffix = badgeNomi.length > 0 ? ` · Nuovo badge: ${badgeNomi[0]}` : '';
+					appStore.mostraToast(
+						`Segnalazione pubblicata · +${esito.ricompense.xpOttenuti} XP${badgeSuffix}`
+					);
+				}
+			}
+
+			appStore.cancellaBozzaSegnalazione(palestra.id);
+			await invalidateAll();
+
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			await goto(`${resolve('/palestre/[id]', { id: encodeURIComponent(palestra.id) })}?inviata=1`);
+		} catch {
+			formError = 'Errore di connessione durante l’invio della segnalazione. Riprova tra poco.';
+		} finally {
+			submitting = false;
 		}
-
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		await goto(`${resolve('/palestre/[id]', { id: encodeURIComponent(palestra.id) })}?inviata=1`);
 	}
 </script>
 
@@ -368,16 +429,6 @@
 		<h1 class="text-2xl font-bold text-ink">Palestra non trovata</h1>
 		<Button href="/" class="mt-4">Torna alle palestre</Button>
 	</Card>
-{:else if !appStore.hydrated}
-	<div class="mx-auto max-w-2xl">
-		<PageHeader
-			title="Nuova segnalazione"
-			subtitle={`${palestra.nome} · ${palestra.indirizzo}, ${palestra.comune}`}
-			backHref={`/palestre/${encodeURIComponent(palestra.id)}`}
-			backLabel="Torna alla palestra"
-		/>
-		<Card class="p-6 text-sm text-ink-muted">Verifica sessione in corso…</Card>
-	</div>
 {:else if !utente}
 	<div class="mx-auto max-w-2xl">
 		<PageHeader
@@ -388,7 +439,7 @@
 		/>
 		<AuthGate
 			title="Accesso richiesto per segnalare"
-			description={`Accedi o usa il profilo demo per inviare una segnalazione verificata per ${palestra.nome}.`}
+			description={`Accedi o crea un account per inviare una segnalazione verificata per ${palestra.nome}.`}
 			redirectTo={`/segnala/${encodeURIComponent(palestra.id)}`}
 		/>
 	</div>
@@ -443,7 +494,7 @@
 		{/if}
 
 		<form class="grid gap-4" onsubmit={handleSubmit} novalidate>
-			<fieldset disabled={cooldownMs > 0} class="grid gap-4 disabled:opacity-60">
+			<fieldset disabled={cooldownMs > 0 || submitting} class="grid gap-4 disabled:opacity-60">
 				<div class="surface-card divide-y divide-border-subtle overflow-hidden">
 					<!-- PASSO 1: Affollamento complessivo (obbligatorio, RF-16) -->
 					<fieldset
@@ -625,9 +676,11 @@
 							<p role="alert" class="text-sm font-semibold text-danger-text">{formError}</p>
 						{/if}
 
-						<Button type="submit" size="lg" disabled={cooldownMs > 0} class="w-full">
+						<Button type="submit" size="lg" disabled={cooldownMs > 0 || submitting} class="w-full">
 							<Icon name="right" size={17} />
-							Invia segnalazione (+{xpPreview.xpTotali} XP)
+							{submitting
+								? 'Invio segnalazione…'
+								: `Invia segnalazione (+${xpPreview.xpTotali} XP)`}
 						</Button>
 
 						<p class="text-xs text-ink-muted">{xpSummaryLine}.</p>
@@ -740,7 +793,7 @@
 							{/if}
 						</div>
 
-						<!-- Foto facoltativa (RNF-11) — picker localizzato in italiano -->
+						<!-- Foto facoltativa (RNF-11) — compressione client-side + strip EXIF server-side -->
 						<div class="grid gap-2.5">
 							<div class="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
 								<span>Foto dell’ambiente</span>
@@ -752,7 +805,7 @@
 									class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-(--radius-control) border border-border bg-surface px-4 text-sm font-semibold text-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:border-border-strong hover:bg-surface-subtle"
 								>
 									<Icon name="camera" size={17} class="text-brand-text" />
-									<span>{fotoUrl ? 'Cambia foto' : 'Scegli foto'}</span>
+									<span>{fotoPreviewUrl ? 'Cambia foto' : 'Scegli foto'}</span>
 									<input
 										bind:this={fileInput}
 										type="file"
@@ -762,12 +815,16 @@
 									/>
 								</label>
 								<span class="text-xs text-ink-muted">
-									{fotoNome || 'Nessuna foto selezionata (JPEG, PNG o WebP, max 5 MB)'}
+									{#if fotoNome}
+										{fotoNome}{fotoInfoSize ? ` (${fotoInfoSize})` : ''}
+									{:else}
+										Nessuna foto selezionata (JPEG, PNG o WebP, ottimizzata automaticamente)
+									{/if}
 								</span>
 							</div>
 
 							{#if fotoPending}
-								<p role="status" class="text-sm text-ink-muted">Caricamento anteprima…</p>
+								<p role="status" class="text-sm text-ink-muted">Ottimizzazione foto in corso…</p>
 							{/if}
 
 							{#if fotoError}
@@ -776,10 +833,10 @@
 								</p>
 							{/if}
 
-							{#if fotoUrl}
+							{#if fotoPreviewUrl}
 								<div class="grid gap-2.5 border-t border-border-subtle pt-3">
 									<img
-										src={fotoUrl}
+										src={fotoPreviewUrl}
 										alt="Anteprima foto allegata"
 										class="h-36 w-full rounded-[var(--radius-control)] object-cover"
 									/>
@@ -812,43 +869,18 @@
 							{#if formError}
 								<p role="alert" class="text-sm font-semibold text-danger-text">{formError}</p>
 							{/if}
-							<Button type="submit" size="lg" disabled={cooldownMs > 0} class="w-full">
+							<Button
+								type="submit"
+								size="lg"
+								disabled={cooldownMs > 0 || submitting}
+								class="w-full"
+							>
 								<Icon name="right" size={17} />
-								Invia segnalazione (+{xpPreview.xpTotali} XP)
+								{submitting
+									? 'Invio segnalazione…'
+									: `Invia segnalazione (+${xpPreview.xpTotali} XP)`}
 							</Button>
 						</div>
-					</div>
-				</details>
-
-				<!-- STRUMENTI DIMOSTRATIVI SEPARATI DAL FLUSSO PRINCIPALE -->
-				<details
-					bind:open={demoGpsAperto}
-					class="rounded-[var(--radius-card)] border border-dashed border-border bg-surface-subtle/50 px-4 py-2 sm:px-5"
-				>
-					<summary
-						class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-ink-muted"
-					>
-						<span class="flex items-center gap-2">
-							<Badge variant="outline">Demo</Badge>
-							Strumenti di simulazione GPS per test fuori sede
-						</span>
-						<Icon
-							name="chevron"
-							size={15}
-							class={`shrink-0 transition-transform ${demoGpsAperto ? 'rotate-90' : ''}`}
-						/>
-					</summary>
-					<div class="mt-2 flex flex-wrap gap-2 border-t border-border-subtle pt-3 pb-2">
-						<Button variant="secondary" size="sm" onclick={() => simulaPosizione('near')}>
-							<Icon name="bolt" size={15} class="text-brand-text" />
-							Simula entro 100 m
-						</Button>
-						<Button variant="outline" size="sm" onclick={() => simulaPosizione('far')}>
-							Simula fuori raggio (155 m)
-						</Button>
-						<Button variant="outline" size="sm" onclick={() => simulaPosizione('unavailable')}>
-							Simula GPS non disponibile
-						</Button>
 					</div>
 				</details>
 			</fieldset>

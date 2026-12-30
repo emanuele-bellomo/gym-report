@@ -1,6 +1,9 @@
 <script lang="ts">
 	import GymCatalogSection from '#lib/components/GymCatalogSection.svelte';
 	import HomeHeroBanner from '#lib/components/HomeHeroBanner.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 </script>
 
 <svelte:head>
@@ -8,4 +11,4 @@
 </svelte:head>
 
 <HomeHeroBanner />
-<GymCatalogSection />
+<GymCatalogSection risultatiIniziali={data.risultati} />

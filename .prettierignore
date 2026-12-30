@@ -6,6 +6,9 @@ bun.lock
 bun.lockb
 
 # Miscellaneous
+/.agents/
+/.codex/
+/.impeccable/
 /static/
 /drizzle/
 /figma_make_code/

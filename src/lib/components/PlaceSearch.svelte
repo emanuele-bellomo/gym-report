@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
 	import { normalizeSearch, suggestMunicipalities } from '#lib/data/municipalities.ts';
-	import { appStore } from '#lib/stores/app.svelte.ts';
+	import { suggerisciPalestreDaElenco } from '#lib/domain/ricerca.ts';
 	import type { ComuneISTAT, Palestra } from '#lib/types/domain.ts';
 
 	export type SearchSuggestion =
@@ -9,6 +9,7 @@
 
 	interface Props {
 		query: string;
+		palestre: readonly Palestra[];
 		inputEl?: HTMLInputElement;
 		onSelectGym: (gym: Palestra) => void;
 		onSelectMunicipality: (place: ComuneISTAT) => void;
@@ -16,6 +17,7 @@
 
 	let {
 		query = $bindable(''),
+		palestre,
 		inputEl = $bindable(),
 		onSelectGym,
 		onSelectMunicipality
@@ -26,9 +28,10 @@
 
 	let options = $derived.by<SearchSuggestion[]>(() => {
 		if (normalizeSearch(query).length < 2) return [];
-		const gyms: SearchSuggestion[] = appStore
-			.suggerisciPalestre(query, 3)
-			.map((gym) => ({ kind: 'gym', gym }));
+		const gyms: SearchSuggestion[] = suggerisciPalestreDaElenco(palestre, query, 3).map((gym) => ({
+			kind: 'gym',
+			gym
+		}));
 		const remaining = Math.max(1, 5 - gyms.length);
 		const municipalities: SearchSuggestion[] = suggestMunicipalities(query, remaining).flatMap(
 			(place) => (place.kind === 'municipality' ? [{ kind: 'municipality', place }] : [])

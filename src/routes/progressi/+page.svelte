@@ -7,16 +7,19 @@
 	import Button from '#lib/components/ui/button/Button.svelte';
 	import Card from '#lib/components/ui/card/Card.svelte';
 	import Progress from '#lib/components/ui/progress/Progress.svelte';
-	import { BADGE_DISPONIBILI, XP_BASE, XP_PER_LIVELLO } from '#lib/domain/constants.ts';
-	import { appStore } from '#lib/stores/app.svelte.ts';
+	import { XP_BASE, XP_PER_LIVELLO } from '#lib/domain/constants.ts';
 	import type { Badge as BadgeModel } from '#lib/types/domain.ts';
+	import type { PageProps } from './$types';
 
-	let utente = $derived(appStore.utente);
-	let totaleSegnalazioni = $derived(appStore.segnalazioniPersonali.length);
+	let { data }: PageProps = $props();
+
+	let utente = $derived(data.utente);
+	let badgeCatalogo = $derived(data.badges);
+	let totaleSegnalazioni = $derived(utente?.segnalazioniTotali ?? 0);
 	let levelXp = $derived(utente ? utente.puntiXP % XP_PER_LIVELLO : 0);
 	let trustPercent = $derived(utente ? Math.round(utente.trustScore * 100) : 50);
 	let unlockedCount = $derived(
-		utente ? BADGE_DISPONIBILI.filter((b) => utente.badgeIds.includes(b.id)).length : 0
+		utente ? badgeCatalogo.filter((b) => utente.badgeIds.includes(b.id)).length : 0
 	);
 	let regoleAperte = $state(false);
 
@@ -66,9 +69,7 @@
 		subtitle="Guadagna XP con segnalazioni complete, mantieni la streak settimanale e fai crescere il tuo Trust Score."
 	/>
 
-	{#if !appStore.hydrated}
-		<Card class="p-6 text-sm text-ink-muted">Caricamento progressi…</Card>
-	{:else if !utente}
+	{#if !utente}
 		<AuthGate
 			title="Accedi per vedere i tuoi progressi"
 			description="Con un account puoi accumulare XP, salire di livello, sbloccare badge e monitorare il tuo Trust Score."
@@ -208,12 +209,12 @@
 					Traguardi e badge
 				</h2>
 				<p class="text-sm font-medium text-ink-muted tabular-nums">
-					{unlockedCount} di {BADGE_DISPONIBILI.length} sbloccati
+					{unlockedCount} di {badgeCatalogo.length} sbloccati
 				</p>
 			</div>
 
 			<ul class="grid gap-3 sm:grid-cols-2">
-				{#each BADGE_DISPONIBILI as badge (badge.id)}
+				{#each badgeCatalogo as badge (badge.id)}
 					{@const sbloccato = utente.badgeIds.includes(badge.id)}
 					{@const prog = progressoBadge(badge)}
 					<li class="surface-card grid gap-2.5 p-5">

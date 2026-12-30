@@ -7,6 +7,7 @@
 	import PlaceSearch from './PlaceSearch.svelte';
 	import Button from './ui/button/Button.svelte';
 	import { LIVELLI_AFFOLLAMENTO, RAGGIO_RICERCA_KM } from '#lib/domain/constants.ts';
+	import { filtraEOrdinaPalestre } from '#lib/domain/ricerca.ts';
 	import { richiediCoordinateGPS } from '#lib/services/gps.ts';
 	import { appStore, type OrdinamentoPalestre } from '#lib/stores/app.svelte.ts';
 	import type {
@@ -14,8 +15,15 @@
 		CoordinateGPS,
 		LivelloAffollamento,
 		LocalitaRicerca,
-		Palestra
+		Palestra,
+		RisultatoRicercaPalestra
 	} from '#lib/types/domain.ts';
+
+	interface Props {
+		risultatiIniziali: readonly RisultatoRicercaPalestra[];
+	}
+
+	let { risultatiIniziali }: Props = $props();
 
 	let searchInput: HTMLInputElement | undefined = $state();
 	let query = $state('');
@@ -26,18 +34,21 @@
 	let filtroLivello = $state<LivelloAffollamento | 'TUTTE'>('TUTTE');
 	let ordinamento = $state<OrdinamentoPalestre>('consigliate');
 
+	let palestreCatalogo = $derived(risultatiIniziali.map((r) => r.palestra));
+
 	let placeLabel = $derived(
 		localita?.kind === 'municipality' ? `${localita.name} (${localita.province})` : localita?.name
 	);
 
 	let risultati = $derived(
-		appStore.cercaPalestre({
+		filtraEOrdinaPalestre(risultatiIniziali, {
 			query,
 			localita,
 			posizione,
 			raggioKm: RAGGIO_RICERCA_KM,
 			filtroLivello,
-			ordinamento
+			ordinamento,
+			preferitiIds: appStore.preferitiIds
 		})
 	);
 
@@ -128,6 +139,7 @@
 	<div class="mt-3.5 flex items-center gap-2">
 		<PlaceSearch
 			bind:query
+			palestre={palestreCatalogo}
 			bind:inputEl={searchInput}
 			onSelectGym={handleSelectGym}
 			onSelectMunicipality={handleSelectMunicipality}
@@ -300,9 +312,4 @@
 			</Button>
 		</div>
 	{/if}
-
-	<p class="mt-6 text-xs text-ink-muted">
-		Dati dimostrativi: le palestre elencate e le rilevazioni iniziali sono dati di esempio senza
-		affiliazione commerciale.
-	</p>
 </section>

@@ -19,15 +19,18 @@
 	import { appStore } from '#lib/stores/app.svelte.ts';
 	import type { TipoMicroArea } from '#lib/types/domain.ts';
 	import { formatDateTime } from '#lib/utils.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	const nomeMicroAreaMap = Object.fromEntries(
 		MICRO_AREE_DEFAULT.map((m) => [m.tipo, m.nome])
 	) as Record<TipoMicroArea, string>;
 
 	let filtro = $state<'tutte' | 'attive' | 'scadute'>('tutte');
-	let utente = $derived(appStore.utente);
+	let utente = $derived(data.utente);
 	let appenaInviata = $derived(page.url.searchParams.get('inviata') === '1');
-	let tutte = $derived(appStore.segnalazioniPersonali);
+	let tutte = $derived(data.segnalazioni);
 	let attiveCount = $derived(tutte.filter((s) => isSegnalazioneValida(s, appStore.oraMs)).length);
 	let scaduteCount = $derived(tutte.length - attiveCount);
 
@@ -58,12 +61,10 @@
 		backLabel="Torna al profilo"
 	/>
 
-	{#if !appStore.hydrated}
-		<Card class="p-6 text-sm text-ink-muted">Caricamento storico…</Card>
-	{:else if !utente}
+	{#if !utente}
 		<AuthGate
 			title="Accedi per vedere il tuo storico"
-			description="Effettua l’accesso o usa il profilo demo per consultare le segnalazioni inviate."
+			description="Effettua l’accesso o crea un account per consultare le segnalazioni inviate."
 			redirectTo="/profilo/storico"
 		/>
 	{:else}
@@ -164,9 +165,6 @@
 								</a>
 								<p class="mt-1 text-xs text-ink-muted">
 									{formatDateTime(report.timestamp)}
-									{#if report.sorgente === 'gps_simulato'}
-										· GPS simulato
-									{/if}
 								</p>
 							</div>
 							<CrowdBadge

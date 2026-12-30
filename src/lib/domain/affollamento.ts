@@ -45,7 +45,10 @@ export function calcolaPesoTemporale(t0Ms: number, oraMs: number): number {
 
 /** Indice aggregato C_agg(t) in [0, 100] ponderato per decadimento esponenziale e Trust Score. */
 export function calcolaIndiceAggregato(
-	segnalazioni: readonly Segnalazione[],
+	segnalazioni: readonly Pick<
+		Segnalazione,
+		'timestamp' | 'ttlMinuti' | 'utenteTrustScore' | 'affollamento'
+	>[],
 	oraMs: number
 ): number | null {
 	const valide = segnalazioni.filter((s) => isSegnalazioneValida(s, oraMs));
@@ -117,18 +120,7 @@ export function calcolaStoricoOrario(
 	giornoSettimana: number,
 	segnalazioni: readonly Segnalazione[]
 ): FasciaStorica[] {
-	const offset = Array.from(palestraId).reduce((tot, ch) => tot + ch.charCodeAt(0), 0);
-	const isDemo = palestraId.startsWith('demo:');
-
-	const buckets: number[][] = Array.from({ length: 24 }, (_, ora) => {
-		if (!isDemo || ora < 6 || ora > 22 || (ora + giornoSettimana + offset) % 13 === 0) {
-			return [];
-		}
-		const weekend = giornoSettimana >= 5;
-		const picco = weekend ? ora >= 9 && ora <= 12 : ora >= 17 && ora <= 20;
-		const base = picco ? 68 : ora >= 12 && ora <= 14 ? 46 : 20;
-		return [Math.min(95, base + ((ora * 13 + giornoSettimana * 11 + offset) % 24))];
-	});
+	const buckets: number[][] = Array.from({ length: 24 }, () => []);
 
 	for (const s of segnalazioni) {
 		if (s.palestraId !== palestraId) continue;

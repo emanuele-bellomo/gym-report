@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { authClient, traduciErroreAuth } from '#lib/auth-client.ts';
 	import AuthGate from '#lib/components/AuthGate.svelte';
 	import CrowdBadge from '#lib/components/CrowdBadge.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -12,13 +13,25 @@
 	import { appStore } from '#lib/stores/app.svelte.ts';
 	import { themeStore, type ThemePreference } from '#lib/stores/theme.svelte.ts';
 	import { formatDateTime } from '#lib/utils.ts';
+	import type { PageProps } from './$types';
 
-	let utente = $derived(appStore.utente);
-	let segnalazioniPersonali = $derived(appStore.segnalazioniPersonali);
-	let preferite = $derived(appStore.palestrePreferite);
+	let { data }: PageProps = $props();
+
+	let utente = $derived(data.utente);
+	let segnalazioniPersonali = $derived(data.segnalazioniRecenti);
+	let preferite = $derived(
+		data.palestreCatalogo.filter((item) => appStore.isPreferita(item.palestra.id))
+	);
+
+	let savingNotifiche = $state(false);
+	let notificheError = $state('');
+	let loggingOut = $state(false);
+
 	let deleteOpen = $state(false);
 	let confirmDelete = $state(false);
-	let resetDemoOpen = $state(false);
+	let deletePassword = $state('');
+	let deletingAccount = $state(false);
+	let deleteError = $state('');
 
 	const themeOptions: readonly { value: ThemePreference; label: string }[] = [
 		{ value: 'system', label: 'Automatico' },
@@ -26,22 +39,81 @@
 		{ value: 'dark', label: 'Scuro' }
 	];
 
-	function handleResetDemo() {
-		resetDemoOpen = false;
-		appStore.ripristinaDemo();
+	function resetDeleteDialog() {
+		confirmDelete = false;
+		deletePassword = '';
+		deleteError = '';
+		deletingAccount = false;
+	}
+
+	async function handleToggleNotifiche(attive: boolean) {
+		savingNotifiche = true;
+		notificheError = '';
+		try {
+			const response = await fetch('/api/profilo', {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ notificheAttive: attive })
+			});
+			if (!response.ok) {
+				const payload = (await response.json().catch(() => null)) as { errore?: string } | null;
+				notificheError = payload?.errore ?? 'Impossibile aggiornare le preferenze.';
+				await invalidateAll();
+				return;
+			}
+			appStore.impostaNotificheLocali(attive);
+			await invalidateAll();
+			appStore.mostraToast(attive ? 'Notifiche di conferma attivate.' : 'Notifiche disattivate.');
+		} catch {
+			notificheError = 'Errore di connessione durante il salvataggio.';
+			await invalidateAll();
+		} finally {
+			savingNotifiche = false;
+		}
 	}
 
 	async function handleLogout() {
-		appStore.disconnetti();
-		await goto(resolve('/'));
+		loggingOut = true;
+		try {
+			const res = await authClient.signOut();
+			if (res.error) {
+				appStore.mostraToast(
+					traduciErroreAuth(res.error, 'Impossibile effettuare la disconnessione.')
+				);
+				return;
+			}
+			appStore.pulisciSessioneLocale();
+			await invalidateAll();
+			appStore.mostraToast('Disconnessione effettuata.');
+			await goto(resolve('/'));
+		} finally {
+			loggingOut = false;
+		}
 	}
 
 	async function handleDeleteAccount() {
-		if (!confirmDelete) return;
-		deleteOpen = false;
-		confirmDelete = false;
-		appStore.eliminaAccount();
-		await goto(resolve('/'));
+		if (!confirmDelete || !deletePassword) return;
+		deletingAccount = true;
+		deleteError = '';
+
+		try {
+			const res = await authClient.deleteUser({ password: deletePassword });
+			if (res.error) {
+				deleteError = traduciErroreAuth(res.error, 'Impossibile eliminare l’account.');
+				return;
+			}
+
+			deleteOpen = false;
+			resetDeleteDialog();
+			appStore.pulisciSessioneLocale();
+			await invalidateAll();
+			appStore.mostraToast('Account e dati associati eliminati definitivamente.');
+			await goto(resolve('/'));
+		} catch {
+			deleteError = 'Errore di connessione. Riprova tra qualche istante.';
+		} finally {
+			deletingAccount = false;
+		}
 	}
 </script>
 
@@ -55,9 +127,7 @@
 		subtitle="Gestisci il tuo account, le palestre preferite, lo storico personale e le preferenze."
 	/>
 
-	{#if !appStore.hydrated}
-		<Card class="p-6 text-sm text-ink-muted">Caricamento profilo…</Card>
-	{:else if !utente}
+	{#if !utente}
 		<AuthGate
 			title="Non hai ancora effettuato l’accesso"
 			description="Accedi o crea un account per salvare segnalazioni, progressi, badge e preferenze."
@@ -97,8 +167,7 @@
 				</h2>
 				{#if preferite.length > 0}
 					<ul class="mt-3 divide-y divide-border-subtle">
-						{#each preferite as palestra (palestra.id)}
-							{@const stato = appStore.ottieniStatoLive(palestra)}
+						{#each preferite as { palestra, stato } (palestra.id)}
 							<li class="flex items-center justify-between gap-2 py-1.5 text-sm">
 								<a
 									href={resolve('/palestre/[id]', { id: encodeURIComponent(palestra.id) })}
@@ -155,7 +224,7 @@
 					</ul>
 				{:else}
 					<p class="mt-3 text-sm text-ink-muted">
-						Non hai ancora inviato segnalazioni con questo account.
+						Non hai segnalazioni attive recenti con questo account.
 					</p>
 				{/if}
 				<div class="mt-auto pt-4">
@@ -179,10 +248,14 @@
 				<input
 					type="checkbox"
 					checked={utente.notificheAttive}
-					onchange={(e) => appStore.aggiornaNotifiche(e.currentTarget.checked)}
-					class="size-5 shrink-0 accent-[var(--brand-primary)]"
+					disabled={savingNotifiche}
+					onchange={(e) => handleToggleNotifiche(e.currentTarget.checked)}
+					class="size-5 shrink-0 accent-[var(--brand-primary)] disabled:opacity-50"
 				/>
 			</label>
+			{#if notificheError}
+				<p role="alert" class="text-xs font-semibold text-danger-text">{notificheError}</p>
+			{/if}
 			<div class="grid gap-1.5">
 				<span class="text-sm font-semibold text-ink">Aspetto dell’interfaccia</span>
 				<div class="grid grid-cols-3 gap-2 sm:max-w-sm" role="group" aria-label="Preferenza tema">
@@ -204,15 +277,15 @@
 				</div>
 			</div>
 			<div class="flex flex-wrap gap-2.5 border-t border-border-subtle pt-4">
-				<Button variant="secondary" onclick={handleLogout}>
+				<Button variant="secondary" disabled={loggingOut} onclick={handleLogout}>
 					<Icon name="logout" size={16} />
-					Disconnetti
+					{loggingOut ? 'Disconnessione…' : 'Disconnetti'}
 				</Button>
 				<Button
 					variant="outline"
 					class="border-danger-border text-danger-text hover:bg-danger-soft hover:text-danger-text"
 					onclick={() => {
-						confirmDelete = false;
+						resetDeleteDialog();
 						deleteOpen = true;
 					}}
 				>
@@ -220,51 +293,66 @@
 					Elimina account
 				</Button>
 			</div>
-			<div
-				class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-dashed border-border bg-surface-subtle/50 p-3.5"
-			>
-				<p class="max-w-xl text-xs leading-5 text-ink-muted">
-					<strong class="text-ink-secondary">Ambiente dimostrativo:</strong> account, segnalazioni e preferenze
-					sono salvati nel browser. Puoi azzerarli per ripetere un test da capo.
-				</p>
-				<Button variant="outline" size="sm" onclick={() => (resetDemoOpen = true)}>
-					<Icon name="refresh" size={15} />
-					Ripristina dati demo
-				</Button>
-			</div>
 		</Card>
 
-		<Dialog
-			bind:open={resetDemoOpen}
-			title="Ripristinare i dati dimostrativi?"
-			description="Tutti gli account creati localmente, le segnalazioni inviate, i preferiti, gli XP e i badge verranno azzerati e riportati allo stato iniziale."
-			onClose={() => (resetDemoOpen = false)}
-		>
-			<div class="mt-2 flex flex-wrap justify-end gap-2">
-				<Button variant="secondary" onclick={() => (resetDemoOpen = false)}>Annulla</Button>
-				<Button variant="destructive" onclick={handleResetDemo}>Ripristina dati demo</Button>
-			</div>
-		</Dialog>
-
-		<!-- SD-05: Eliminazione Account con conferma esplicita -->
+		<!-- SD-05: Eliminazione Account con conferma esplicita e verifica password -->
 		<Dialog
 			bind:open={deleteOpen}
 			title="Eliminare definitivamente l’account?"
 			description="Il tuo profilo, i tuoi progressi e tutte le segnalazioni associate verranno rimossi e la sessione verrà invalidata. Questa azione è irreversibile."
-			onClose={() => (confirmDelete = false)}
+			onClose={resetDeleteDialog}
 		>
-			<label class="flex min-h-11 items-center gap-3 text-sm text-ink">
-				<input
-					type="checkbox"
-					bind:checked={confirmDelete}
-					class="size-5 shrink-0 accent-[var(--brand-primary)]"
-				/>
-				Confermo di voler eliminare il mio account e i dati associati.
-			</label>
+			<div class="grid gap-3">
+				<div class="grid gap-1.5">
+					<label for="delete-account-password" class="text-sm font-semibold text-ink">
+						Inserisci la tua password per confermare
+					</label>
+					<input
+						id="delete-account-password"
+						type="password"
+						bind:value={deletePassword}
+						autocomplete="current-password"
+						placeholder="••••••••"
+						disabled={deletingAccount}
+						oninput={() => (deleteError = '')}
+						class="min-h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand"
+					/>
+				</div>
+				<label class="flex min-h-11 items-center gap-3 text-sm text-ink">
+					<input
+						type="checkbox"
+						bind:checked={confirmDelete}
+						disabled={deletingAccount}
+						class="size-5 shrink-0 accent-[var(--brand-primary)]"
+					/>
+					Confermo di voler eliminare il mio account e i dati associati.
+				</label>
+				{#if deleteError}
+					<p
+						role="alert"
+						class="rounded-[var(--radius-control)] border border-danger-border bg-danger-soft px-3 py-2 text-xs font-semibold text-danger-text"
+					>
+						{deleteError}
+					</p>
+				{/if}
+			</div>
 			<div class="mt-5 flex flex-wrap justify-end gap-2">
-				<Button variant="secondary" onclick={() => (deleteOpen = false)}>Annulla</Button>
-				<Button variant="destructive" disabled={!confirmDelete} onclick={handleDeleteAccount}>
-					Elimina account
+				<Button
+					variant="secondary"
+					disabled={deletingAccount}
+					onclick={() => {
+						deleteOpen = false;
+						resetDeleteDialog();
+					}}
+				>
+					Annulla
+				</Button>
+				<Button
+					variant="destructive"
+					disabled={!confirmDelete || !deletePassword || deletingAccount}
+					onclick={handleDeleteAccount}
+				>
+					{deletingAccount ? 'Eliminazione…' : 'Elimina account'}
 				</Button>
 			</div>
 		</Dialog>

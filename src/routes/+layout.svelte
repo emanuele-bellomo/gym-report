@@ -12,7 +12,7 @@
 	import { themeStore } from '#lib/stores/theme.svelte.ts';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 
 	const navItems: readonly {
 		href: string;
@@ -48,11 +48,15 @@
 
 	let pathname = $derived(page.url.pathname);
 	let isAuthRoute = $derived(pathname.startsWith('/accedi'));
-	let utente = $derived(appStore.utente);
+	let utente = $derived(data.utente);
 	let desktopNavItems = $derived(
 		utente ? navItems.filter((item) => item.label !== 'Profilo') : navItems
 	);
 	let isProfiloActive = $derived(pathname.startsWith('/profilo'));
+
+	$effect(() => {
+		appStore.sincronizzaUtente(data.utente);
+	});
 
 	onMount(() => {
 		const stopClock = appStore.avviaOrologio();

@@ -4,10 +4,11 @@ import { betterAuth } from 'better-auth/minimal';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { TRUST_SCORE_INIZIALE } from '#lib/domain/constants.ts';
 import { db } from '#lib/server/db/index.ts';
 import * as schema from '#lib/server/db/schema.ts';
+import { eliminaFotoSegnalazioni } from '#lib/server/services/storage.ts';
 
 const baseURL = ORIGIN ?? 'http://localhost:5173';
 const USERNAME_REGEX = /^[\p{L}\p{N}_.-]{3,30}$/u;
@@ -29,7 +30,23 @@ export const auth = betterAuth({
 	},
 	user: {
 		deleteUser: {
-			enabled: true
+			enabled: true,
+			beforeDelete: async (deletedUser) => {
+				// SD-05: elimina anche le foto allegate alle segnalazioni dell'utente su Supabase Storage
+				const fotoRows = await db
+					.select({ fotoUrl: schema.segnalazione.fotoUrl })
+					.from(schema.segnalazione)
+					.where(
+						and(
+							eq(schema.segnalazione.idUtente, deletedUser.id),
+							isNotNull(schema.segnalazione.fotoUrl)
+						)
+					);
+
+				if (fotoRows.length > 0) {
+					await eliminaFotoSegnalazioni(fotoRows.map((r) => r.fotoUrl));
+				}
+			}
 		}
 	},
 	databaseHooks: {
