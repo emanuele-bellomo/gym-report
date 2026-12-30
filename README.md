@@ -1,56 +1,21 @@
-# sv
+# Gym Report
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+#### Come aggiungere altre palestre da OpenStreetMap
 
-## Creating a project
+Grazie allo script `import-osm-gyms.ts`, espandere il database ad altri comuni italiani richiede un solo comando dal terminale del progetto:
 
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
+Anteprima senza scrivere sul DB (--dry-run):
+```bash
+npm run db:import-gyms -- Milano --dry-run
 ```
-
-To recreate this project with the same configuration:
-
-```sh
-# recreate this project
-npx sv@1.7.1 create --template minimal --types ts --add prettier eslint vitest="usages:unit" tailwindcss="plugins:none" drizzle="database:postgresql+postgresql:postgres.js+docker:no" better-auth="demo:password" devtools="plugins:rolldown,vite,vitest" --install npm gym-report
+Import reale di un singolo comune:
+```bash
+npm run db:import-gyms -- Milano
 ```
-
-## Adding features
-
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
+Import di più comuni insieme:
+```bash
+npm run db:import-gyms -- Taranto Lecce Brindisi Foggia
 ```
+Se ci sono comuni con lo stesso nome in province diverse lo script ti avvisa e ti permette di passare direttamente il codice ISTAT (es. npm run db:import-gyms -- 072006).
 
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+Lo script non crea duplicati e aggiunge sempre le 4 micro-aree di default a ogni nuova palestra.

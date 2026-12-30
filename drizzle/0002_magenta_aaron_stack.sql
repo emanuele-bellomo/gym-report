@@ -1,0 +1,1 @@
+ALTER TABLE "palestra" DROP COLUMN "immagine_url";

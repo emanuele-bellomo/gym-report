@@ -1,0 +1,1 @@
+ALTER TABLE "palestra" ADD COLUMN "immagine_url" text;

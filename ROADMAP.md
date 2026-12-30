@@ -8,7 +8,7 @@
 
 - [x] Dark Mode e Light Mode
 - [x] Aggiungere una mappa con Leaflet come elemento del menu "Mappa"
-- [ ] Importare Database su TypeScript con Drizzle ORM
+- [x] Importare Database su TypeScript con Drizzle ORM
 - [ ] Implementare metodi backend TypeScript
 - [ ] Dati veri palestre Bari
 

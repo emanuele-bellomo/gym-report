@@ -1,9 +1,4 @@
--- Schema database Gym Report (PostgreSQL 16+)
--- Compatibile con Better Auth e Drizzle ORM
-
--- ============================================================================
--- ENUM di dominio
--- ============================================================================
+-- Schema database Gym Report compatibile con Better Auth e Drizzle ORM
 
 CREATE TYPE livello_affollamento AS ENUM (
     'LIBERA',
@@ -19,9 +14,6 @@ CREATE TYPE tipo_micro_area AS ENUM (
     'SPOGLIATOI'
 );
 
--- ============================================================================
--- Autenticazione (gestite da Better Auth)
--- ============================================================================
 
 CREATE TABLE "user" (
     id text PRIMARY KEY,
@@ -69,10 +61,6 @@ CREATE TABLE verification (
     updated_at timestamp NOT NULL DEFAULT now()
 );
 
--- ============================================================================
--- Profilo utente e Gamification
--- ============================================================================
-
 CREATE TABLE profilo_utente (
     user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
     username text NOT NULL UNIQUE CHECK (length(username) BETWEEN 3 AND 30),
@@ -111,10 +99,6 @@ CREATE TABLE utente_badge (
     PRIMARY KEY (id_utente, id_badge)
 );
 
--- ============================================================================
--- Palestre, Micro-aree e Storico Orario
--- ============================================================================
-
 CREATE TABLE palestra (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome text NOT NULL,
@@ -151,10 +135,6 @@ CREATE TABLE fascia_storica (
     PRIMARY KEY (id_palestra, giorno_settimana, ora_inizio)
 );
 
--- ============================================================================
--- Segnalazioni (TTL 120 min, senza coordinate GPS utente per GDPR RNF-10)
--- ============================================================================
-
 CREATE TABLE segnalazione (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_palestra bigint NOT NULL REFERENCES palestra(id) ON DELETE CASCADE,
@@ -178,10 +158,6 @@ CREATE TABLE valutazione_micro_area (
     note text CHECK (note IS NULL OR length(note) <= 500),
     PRIMARY KEY (id_segnalazione, id_micro_area)
 );
-
--- ============================================================================
--- Indici (FK non coperte da PK/UNIQUE + query critiche RNF-01, RNF-02, RF-11, RF-17)
--- ============================================================================
 
 -- Better Auth
 CREATE INDEX idx_session_user_id ON session (user_id);
