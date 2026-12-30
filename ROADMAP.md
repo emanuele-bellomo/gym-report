@@ -2,16 +2,16 @@
 
 - [x] Unire i 3 elementi "Home", "Cerca" e "Segnala" del menu in solo un elemento "Home"
 - [x] Rimuovere le foto di figma
-- [ ] Dati finti palestre
+- [x] Dati finti palestre
 
 #### Elementi da aggiungere
 
 - [x] Dark Mode e Light Mode
 - [x] Aggiungere una mappa con Leaflet come elemento del menu "Mappa"
 - [x] Importare Database su TypeScript con Drizzle ORM
-- [ ] Implementare metodi backend TypeScript
-- [ ] Dati veri palestre Bari
-- [ ] Rendere l'app PWA
-- [ ] Pulsante X per poter rimuovere il banner (preferenza salvata tra i dati utente)
+- [x] Implementare metodi backend TypeScript
+- [x] Dati veri palestre Bari
+- [x] Rendere l'app PWA
+- [x] Pulsante X per poter rimuovere il banner (preferenza salvata tra i dati utente)
 
 #### Bug da risolvere
