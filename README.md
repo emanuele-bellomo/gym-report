@@ -96,6 +96,7 @@ npm run db:import-gyms -- 072006
 ## Aggiungere palestre manualmente
 
 Dato che OpenStreetMap non riconosce sempre tutte le palestre, si può aggiungere una palestra manualmente nel database senza dover fare commit o push, eseguendo questo script SQL nell'**editor SQL** di **Supabase**, sostituendo i dati in `VALUES`:
+
 ```SQL
 WITH nuova_palestra AS (
   INSERT INTO public.palestra (

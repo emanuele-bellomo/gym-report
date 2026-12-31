@@ -3,8 +3,10 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)" />
-		<meta name="theme-color" content="#111315" media="(prefers-color-scheme: dark)" />
+		<meta name="theme-color" content="#111315" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 		<meta
 			name="description"
 			content="Monitoraggio e segnalazioni in tempo reale sull'affollamento e lo stato delle palestre in Italia."
@@ -18,12 +20,24 @@
 		/>
 		<script>
 			(function () {
+				var stored = null;
 				try {
-					var stored = localStorage.getItem('gym-report-theme');
+					stored = localStorage.getItem('gym-report-theme');
 					if (stored === 'light' || stored === 'dark') {
 						document.documentElement.dataset.theme = stored;
 					}
 				} catch (e) {}
+
+				var isDark =
+					stored === 'dark' ||
+					(stored !== 'light' &&
+						window.matchMedia &&
+						window.matchMedia('(prefers-color-scheme: dark)').matches);
+				var themeColor = isDark ? '#111315' : '#f5f6f8';
+				var themeMeta = document.querySelector('meta[name="theme-color"]');
+				if (themeMeta) {
+					themeMeta.setAttribute('content', themeColor);
+				}
 
 				window.__pwaInstallPrompt = null;
 				window.addEventListener('beforeinstallprompt', function (event) {

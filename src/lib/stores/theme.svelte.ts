@@ -2,6 +2,8 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
 const STORAGE_KEY = 'gym-report-theme';
+const THEME_COLOR_LIGHT = '#f5f6f8';
+const THEME_COLOR_DARK = '#111315';
 
 class ThemeStore {
 	preference = $state<ThemePreference>('system');
@@ -11,6 +13,18 @@ class ThemeStore {
 		if (this.preference === 'light') return 'light';
 		if (this.preference === 'dark') return 'dark';
 		return this.systemDark ? 'dark' : 'light';
+	}
+
+	private syncThemeColor(): void {
+		if (typeof document === 'undefined') return;
+		const color = this.resolved === 'dark' ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+		let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+		if (!meta) {
+			meta = document.createElement('meta');
+			meta.name = 'theme-color';
+			document.head.appendChild(meta);
+		}
+		meta.content = color;
 	}
 
 	init(): () => void {
@@ -32,8 +46,11 @@ class ThemeStore {
 			this.preference = 'system';
 		}
 
+		this.syncThemeColor();
+
 		const handleChange = (event: MediaQueryListEvent) => {
 			this.systemDark = event.matches;
+			this.syncThemeColor();
 		};
 
 		media.addEventListener('change', handleChange);
@@ -49,6 +66,7 @@ class ThemeStore {
 				document.documentElement.dataset.theme = next;
 			}
 		}
+		this.syncThemeColor();
 		try {
 			if (next === 'system') {
 				localStorage.removeItem(STORAGE_KEY);
