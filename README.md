@@ -6,8 +6,6 @@ Web app / PWA universitaria (C2C crowdsourcing) per monitorare e segnalare in te
 - **Stack:** SvelteKit (Svelte 5), Tailwind CSS v4, Drizzle ORM, Better Auth, Leaflet, PostgreSQL + Storage su Supabase, deploy su Vercel
 - **Documentazione progetto:** relazione in `docs/relazione_latex/main.tex` e reference UML in `docs/uml/gym_report_architettura_e_reference_uml.md`
 
-> Questo README è un promemoria operativo per il team con i comandi utili di sviluppo, database, test e manutenzione.
-
 ---
 
 ## Setup iniziale
@@ -91,6 +89,46 @@ In caso di comuni omonimi in province diverse, lo script avvisa e consente di pa
 
 ```bash
 npm run db:import-gyms -- 072006
+```
+
+---
+
+## Aggiungere palestre manualmente
+
+Dato che OpenStreetMap non riconosce sempre tutte le palestre, si può aggiungere una palestra manualmente nel database senza dover fare commit o push, eseguendo questo script SQL nell'**editor SQL** di **Supabase**, sostituendo i dati in `VALUES`:
+```SQL
+WITH nuova_palestra AS (
+  INSERT INTO public.palestra (
+    nome,
+    indirizzo,
+    comune,
+    codice_comune,
+    regione,
+    latitudine,
+    longitudine
+  )
+  VALUES (
+    'nome_palestra',
+    'indirizzo_palestra',
+    'nome_comune',
+    'codice_istat_comune',
+    'nome_regione',
+    00.0000, -- sostituisci con la latitudine a base decimale esatta da Google Maps (tasto destro sul luogo)
+    00.0000  -- sostituisci con la longitudine a base decimale esatta da Google Maps (tasto destro sul luogo)
+  )
+  RETURNING id
+)
+INSERT INTO public.micro_area (id_palestra, nome, tipo)
+SELECT id, area.nome, area.tipo::public.tipo_micro_area
+FROM nuova_palestra
+CROSS JOIN (
+  VALUES
+    ('Sala pesi', 'SALA_PESI'),
+    ('Area cardio', 'AREA_CARDIO'),
+    ('Sale corsi', 'SALE_CORSI'),
+    ('Spogliatoi', 'SPOGLIATOI')
+) AS area(nome, tipo)
+RETURNING id_palestra, id, nome, tipo;
 ```
 
 ---
