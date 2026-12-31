@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import loginImage from '#lib/assets/login.webp';
-	import loginMobileImage from '#lib/assets/login_mobile.webp';
+	import loginMobileImage from '#lib/assets/login_mobile.jpeg';
 	import { authClient, traduciErroreAuth } from '#lib/auth-client.ts';
 	import Brand from '#lib/components/Brand.svelte';
 	import Icon from '#lib/components/Icon.svelte';
